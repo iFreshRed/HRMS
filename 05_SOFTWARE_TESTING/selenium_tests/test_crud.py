@@ -2,7 +2,7 @@ import time
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 
-# TODO: adjust URLs / locators to match your Employee Management module.
+# TODO: URLs / locators to match your Employee Management module.
 EMPLOYEES_URL = "/employees"
 
 

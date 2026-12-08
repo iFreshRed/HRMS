@@ -26,13 +26,34 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
-        $request->user()->fill($request->validated());
+        $validated = $request->validated();
+        $profilePhoto = $validated['profile_photo'] ?? null;
+        unset($validated['profile_photo']);
 
-        if ($request->user()->isDirty('email')) {
-            $request->user()->email_verified_at = null;
+        $user = $request->user();
+        $user->fill($validated);
+
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
         }
 
-        $request->user()->save();
+        if ($profilePhoto) {
+            $photoPath = $profilePhoto->storeAs(
+                'profile-photos',
+                'user-'.$user->id.'.png',
+                'public',
+            );
+
+            if (!$photoPath) {
+                return Redirect::route('profile.edit')
+                    ->withErrors(['profile_photo' => 'The profile picture could not be saved.'])
+                    ->withInput();
+            }
+
+            $user->profile_photo_path = $photoPath;
+        }
+
+        $user->save();
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
     }

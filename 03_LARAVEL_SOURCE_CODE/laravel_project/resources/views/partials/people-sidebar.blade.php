@@ -1,6 +1,6 @@
 @php
     $sidebarUser = auth()->user();
-    $accountName = $sidebarUser ? $sidebarUser->name : 'Juan Dela Cruz';
+    $accountName = $sidebarUser ? $sidebarUser->name : 'Administrator';
     $nameParts = array_values(array_filter(explode(' ', trim($accountName))));
     $accountInitials = strtoupper(substr($nameParts[0] ?? 'J', 0, 1).substr($nameParts[1] ?? '', 0, 1));
     $workspaceBaseUrl = $workspaceBaseUrl ?? '';
@@ -8,7 +8,13 @@
 @endphp
 
 <aside class="sidebar">
-    <div class="brand">PeopleSphere</div>
+    <div class="brand">
+        <img class="brand-mark" src="{{ asset('assets/peoplesphere-mark.svg') }}" alt="">
+        <div class="brand-copy">
+            <span class="brand-name">PeopleSphere</span>
+            <small class="brand-tagline">Human Resources<br>Management System</small>
+        </div>
+    </div>
     <nav class="nav" aria-label="Main navigation">
         <a class="{{ $activeSection === 'dashboard' ? 'active' : '' }}" href="{{ $workspaceBaseUrl }}#dashboard" data-section="dashboard">
             <span class="ui-icon" data-icon="dashboard" aria-hidden="true"></span>
@@ -42,7 +48,11 @@
     <div class="sidebar-footer">
         <div class="profile-menu" id="profileMenu">
             <button class="profile profile-toggle" id="profileMenuToggle" type="button" aria-expanded="false" aria-controls="profileDropdown">
-                <span class="avatar">{{ $accountInitials }}</span>
+                @if ($sidebarUser?->profile_photo_path)
+                    <img class="avatar" src="{{ asset('storage/'.$sidebarUser->profile_photo_path) }}" alt="">
+                @else
+                    <span class="avatar" aria-hidden="true">{{ $accountInitials }}</span>
+                @endif
                 <span class="profile-details">
                     <span class="profile-name">{{ $accountName }}</span>
                     <span class="profile-role">{{ $sidebarUser ? 'My account' : 'Administrator' }}</span>

@@ -26,7 +26,11 @@
 
         <div class="account-page">
             <section class="account-overview" aria-label="Your account">
-                <div class="account-avatar" aria-hidden="true">{{ $profileInitials }}</div>
+                @if ($user->profile_photo_path)
+                    <img class="account-avatar" src="{{ asset('storage/'.$user->profile_photo_path) }}" alt="{{ $user->name }} profile picture">
+                @else
+                    <div class="account-avatar" aria-hidden="true">{{ $profileInitials }}</div>
+                @endif
                 <div class="account-overview-details">
                     <h2>{{ $user->name }}</h2>
                     <p>{{ $user->email }}</p>
@@ -43,9 +47,18 @@
                         <p class="account-alert" role="status">Profile information saved.</p>
                     @endif
 
-                    <form class="account-form" method="POST" action="{{ route('profile.update') }}">
+                    <form class="account-form" method="POST" action="{{ route('profile.update') }}" enctype="multipart/form-data">
                         @csrf
                         @method('patch')
+
+                        <div class="account-photo-controls">
+                            <button class="secondary profile-photo-button" id="editProfilePhoto" type="button">Edit profile picture</button>
+                            <input id="profile_photo" name="profile_photo" type="file" accept=".png,image/png" hidden>
+                            <p class="account-photo-help" id="profilePhotoName">PNG only, up to 2 MB.</p>
+                            @error('profile_photo')
+                                <p class="field-error">{{ $message }}</p>
+                            @enderror
+                        </div>
 
                         <div class="field">
                             <label for="name">Name</label>

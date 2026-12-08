@@ -11,7 +11,10 @@
     @if (request()->routeIs('login') || request()->routeIs('register'))
         <main class="login-layout">
             <section class="login-brand-panel">
-                <a class="login-brand-logo" href="{{ route('home') }}">PeopleSphere</a>
+                <a class="login-brand-logo" href="{{ route('home') }}">
+                    <img class="brand-mark" src="{{ asset('assets/peoplesphere-mark.svg') }}" alt="">
+                    <span>PeopleSphere</span>
+                </a>
                 <div class="login-brand-message">
                     <h1>A calm home for<br class="login-desktop-break"> your people.</h1>
                     <p>Employees, attendance, leave and payroll records in one quiet place.</p>
@@ -32,7 +35,10 @@
     @else
         <main class="auth-page">
             <section class="auth-card">
-                <a class="auth-brand" href="{{ route('home') }}">PeopleSphere</a>
+                <a class="auth-brand" href="{{ route('home') }}">
+                    <img class="brand-mark" src="{{ asset('assets/peoplesphere-mark.svg') }}" alt="">
+                    <span>PeopleSphere</span>
+                </a>
                 {{ $slot }}
             </section>
         </main>
