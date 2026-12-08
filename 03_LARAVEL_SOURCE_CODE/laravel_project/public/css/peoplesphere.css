@@ -340,6 +340,10 @@
         .department-card, .report-card { padding: 18px; border: 1px solid var(--warm-border); border-radius: 12px; min-height: 175px; background: var(--mint); }
         .department-card:nth-child(3n+2), .report-card:nth-child(3n+2) { background: var(--sand); }
         .department-card:nth-child(3n), .report-card:nth-child(3n) { background: var(--lavender); }
+        .department-card.color-mint { background: var(--mint); }
+        .department-card.color-sand { background: var(--sand); }
+        .department-card.color-lavender { background: var(--lavender); }
+        .department-card-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
         .department-card h2, .report-card h2 { font: 700 16px var(--font-display); margin: 0 0 6px; }
         .department-card p, .report-card p { color:var(--muted); font-size:11px; line-height:1.55; margin:0 0 12px; }
         .department-card .dept-meta { font-size:10px; color:var(--warm-text-soft); margin-bottom:15px; }
@@ -595,10 +599,22 @@
         .employee-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 21px 18px; }
         .employee-field { display: grid; gap: 4px; min-width: 0; }
         .employee-field > label span { color: var(--rust-dark); }
-        .employee-field input, .employee-field select { width: 100%; min-width: 0; height: 40px; padding: 0 16px; border: 1px solid var(--warm-border); border-radius: 999px; background: var(--surface); color: var(--warm-text); font: 12px var(--font-body); }
-        .employee-field input::placeholder { color: #77736D; opacity: 1; }
-        .employee-field input:focus, .employee-field select:focus { outline: none; border-color: var(--mint-bar); box-shadow: 0 0 0 3px rgba(47,114,96,.08); }
+        .employee-field input, .employee-field select, .employee-field textarea { width: 100%; min-width: 0; height: 40px; padding: 0 16px; border: 1px solid var(--warm-border); border-radius: 999px; background: var(--surface); color: var(--warm-text); font: 12px var(--font-body); }
+        .employee-field textarea { height: auto; min-height: 100px; padding: 12px 16px; border-radius: 18px; resize: vertical; }
+        .employee-field input::placeholder, .employee-field textarea::placeholder { color: #77736D; opacity: 1; }
+        .employee-field input:focus, .employee-field select:focus, .employee-field textarea:focus { outline: none; border-color: var(--mint-bar); box-shadow: 0 0 0 3px rgba(47,114,96,.08); }
         .employee-field input[readonly] { cursor: default; }
+        .department-description-field { grid-column: 1 / -1; }
+        .department-form .department-field select { border-radius: 7px; }
+        .department-description-field small { color: var(--muted); font-size: 10px; }
+        .department-color-field { display: grid; gap: 12px; margin: 22px 0 0; padding: 0; border: 0; }
+        .department-color-field legend { margin-bottom: 10px; color: var(--warm-text); font-size: 11px; font-weight: 600; }
+        .department-color-options { display: flex; flex-wrap: wrap; gap: 10px; }
+        .department-color-option { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 14px; border-radius: 999px; color: var(--warm-text); font-size: 11px; cursor: pointer; }
+        .department-color-option.mint { background: var(--mint); }
+        .department-color-option.sand { background: var(--sand); }
+        .department-color-option.lavender { background: var(--lavender); }
+        .department-color-option input { margin: 0; accent-color: var(--green); }
         .employee-form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 23px; padding-top: 21px; border-top: 1px solid var(--line); }
         .employee-form-actions .employee-cancel { width: 82px; height: 40px; border: 0; border-radius: 999px; background: #F1E8DE; color: var(--warm-text); font-size: 12px; }
         .employee-form-actions .employee-cancel:hover { background: #e9ddd0; }
@@ -617,4 +633,51 @@
             .employee-photo-field { gap: 14px; }
             .employee-form-actions { flex-direction: column-reverse; }
             .employee-form-actions button { width: 100% !important; height: 44px !important; }
+        }
+
+        .department-modal-backdrop { z-index: 70; animation: department-backdrop-in .2s ease-out both; }
+        .toast { z-index: 80; }
+        .modal.department-modal { width: min(420px, calc(100vw - 32px)); padding: 30px; border-radius: 28px; animation: department-dialog-in .24s cubic-bezier(.2,.8,.2,1) both; }
+        .modal.department-team-modal { width: min(500px, calc(100vw - 32px)); }
+        .department-modal .modal-header { align-items: flex-start; margin-bottom: 14px; }
+        .department-modal .modal-header h2 { color: var(--ink); font-size: 24px; line-height: 1.2; }
+        .department-dialog-subtitle { margin: 5px 0 0; color: var(--warm-text-soft); font-size: 12px; line-height: 1.5; }
+        .department-modal .close-modal { flex: 0 0 42px; width: 42px; height: 42px; background: #f2e9df; color: var(--ink); font-size: 20px; }
+        .department-modal .close-modal:hover { background: #e9ddd0; transform: rotate(8deg); }
+        .department-edit-form { grid-template-columns: 1fr; gap: 13px; }
+        .department-edit-form .field { gap: 7px; }
+        .department-edit-form .field label { color: var(--ink); font-size: 12px; font-weight: 500; }
+        .department-edit-form .field label span { color: var(--rust-dark); }
+        .department-edit-form .field input, .department-edit-form .field select, .department-edit-form .field textarea { height: 47px; border: 1px solid var(--warm-border); border-radius: 999px; padding: 0 18px; background: var(--surface); color: var(--ink); font: 14px var(--font-body); }
+        .department-edit-form .field select { border-radius: 7px; }
+        .department-edit-form .field textarea { height: auto; min-height: 82px; padding: 12px 18px; border-radius: 18px; resize: vertical; }
+        .department-edit-form .field input:focus, .department-edit-form .field select:focus, .department-edit-form .field textarea:focus { outline: none; border-color: var(--mint-bar); box-shadow: 0 0 0 3px rgba(47,114,96,.08); }
+        .department-edit-form .modal-actions { display: flex; gap: 10px; margin-top: 6px; }
+        .department-modal .modal-actions .secondary, .department-modal .modal-actions .primary, .department-team-actions .secondary, .department-team-actions .primary { min-height: 44px; padding: 0 22px; border-radius: 999px; font-size: 12px; }
+        .department-modal .modal-actions .secondary, .department-team-actions .secondary { border: 0; background: #f2e9df; color: var(--ink); }
+        .department-modal .modal-actions .secondary:hover, .department-team-actions .secondary:hover { background: #e9ddd0; }
+        .department-team-modal .modal-header { padding-bottom: 15px; border-bottom: 1px solid var(--line); }
+        .department-team-list { max-height: min(390px, 48vh); overflow-y: auto; }
+        .department-team-member { display: flex; align-items: center; gap: 13px; min-height: 65px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+        .department-team-avatar { display: grid; flex: 0 0 42px; width: 42px; height: 42px; place-items: center; border-radius: 50%; color: var(--forest); font-size: 12px; font-weight: 700; }
+        .department-team-avatar.tone-0 { background: var(--mint); }
+        .department-team-avatar.tone-1 { background: var(--sand); color: var(--gold-text); }
+        .department-team-avatar.tone-2 { background: var(--lavender); color: var(--purple-text); }
+        .department-team-member strong, .department-team-member small { display: block; }
+        .department-team-member strong { color: var(--ink); font-size: 12px; }
+        .department-team-member small { margin-top: 2px; color: var(--warm-text-soft); font-size: 11px; }
+        .department-team-empty { margin: 18px 0; color: var(--warm-text-soft); font-size: 12px; }
+        .department-team-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; }
+        .department-team-footer > span { color: var(--warm-text-soft); font-size: 11px; }
+        .department-team-actions { display: flex; justify-content: flex-end; gap: 9px; }
+        @keyframes department-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes department-dialog-in { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        @media (max-width: 480px) {
+            .modal.department-modal { width: 100%; padding: 24px; border-radius: 24px; }
+            .department-team-footer { align-items: flex-start; flex-direction: column; }
+            .department-team-actions { width: 100%; }
+            .department-team-actions button { flex: 1; padding: 0 12px !important; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .department-modal-backdrop, .modal.department-modal { animation: none; }
         }

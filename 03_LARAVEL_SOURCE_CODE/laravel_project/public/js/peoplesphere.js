@@ -12,6 +12,9 @@ let activeWorkspace = 'dashboard';
 let activeLeaveTab = 'Pending';
 let nextEmployeeNumber = 7;
 let employeePhotoDataUrl = '';
+let employeeDepartmentBackLink = false;
+let departmentDialog = null;
+let departmentDialogTrigger = null;
 
 const employeeRows = [
     { id: 'EMP-0001', name: 'Maria Santos', initials: 'MS', department: 'Engineering', role: 'Software Engineer', status: 'Active', email: 'maria.santos@company.com' },
@@ -41,10 +44,10 @@ const leaveRows = [
 ];
 
 const departments = [
-    { name: 'Engineering', count: 72, description: 'Builds and maintains the systems our teams rely on.', lead: 'Maria Santos' },
-    { name: 'Operations', count: 58, description: 'Keeps daily business operations running smoothly.', lead: 'Juan Dela Cruz' },
-    { name: 'Sales', count: 41, description: 'Builds strong customer relationships and drives growth.', lead: 'Ana Reyes' },
-    { name: 'Human Resources', count: 18, description: 'Supports people, culture and employee experience.', lead: 'Pedro Garcia' }
+    { name: 'Engineering', count: 72, description: 'Builds and maintains the systems our teams rely on.', lead: 'Maria Santos', color: 'mint' },
+    { name: 'Operations', count: 58, description: 'Keeps daily business operations running smoothly.', lead: 'Juan Dela Cruz', color: 'sand' },
+    { name: 'Sales', count: 41, description: 'Builds strong customer relationships and drives growth.', lead: 'Ana Reyes', color: 'lavender' },
+    { name: 'Human Resources', count: 18, description: 'Supports people, culture and employee experience.', lead: 'Pedro Garcia', color: 'mint' }
 ];
 
 const payrollRows = [
@@ -120,8 +123,8 @@ function leaveWorkspace() {
 }
 
 function departmentsWorkspace() {
-    return `<div class="workspace-toolbar"><p>The teams that make up your company.</p><div class="filter-row"><span class="pill">4 departments</span></div></div><div class="department-grid">
-        ${departments.map(department => `<article class="department-card" data-searchable="${escapeHtml(`${department.name} ${department.lead}`.toLowerCase())}"><div class="card-heading"><h2>${escapeHtml(department.name)}</h2><span class="pill">${department.count} people</span></div><p>${escapeHtml(department.description)}</p><div class="dept-meta">Department lead: ${escapeHtml(department.lead)}</div><div class="card-buttons"><button class="secondary" data-action="view-department" data-name="${escapeHtml(department.name)}">View team</button><button class="secondary" data-action="edit-department" data-name="${escapeHtml(department.name)}"><span class="ui-icon" data-icon="edit" aria-hidden="true"></span>Edit</button></div></article>`).join('')}
+    return `<div class="workspace-toolbar"><p>The teams that make up your company.</p><div class="filter-row"><span class="pill">${departments.length} departments</span></div></div><div class="department-grid">
+        ${departments.map(department => `<article class="department-card color-${escapeHtml(department.color || 'mint')}" data-searchable="${escapeHtml(`${department.name} ${department.code || ''} ${department.lead}`.toLowerCase())}"><div class="card-heading"><h2>${escapeHtml(department.name)}</h2><div class="department-card-badges"><span class="pill">${department.count} people</span><span class="pill ${department.status === 'Inactive' ? 'gray' : ''}">${escapeHtml(department.status || 'Active')}</span></div></div><p>${escapeHtml(department.description)}</p><div class="dept-meta">${department.code ? `Department code: ${escapeHtml(department.code)} · ` : ''}Department lead: ${escapeHtml(department.lead)}</div><div class="card-buttons"><button class="secondary" data-action="view-department" data-name="${escapeHtml(department.name)}">View team</button><button class="secondary" data-action="edit-department" data-name="${escapeHtml(department.name)}"><span class="ui-icon" data-icon="edit" aria-hidden="true"></span>Edit</button></div></article>`).join('')}
     </div>`;
 }
 
@@ -190,9 +193,36 @@ function addEmployeeWorkspace() {
     </section>`;
 }
 
+function addDepartmentWorkspace() {
+    return `<section class="employee-form-card department-form-card">
+        <form class="employee-form department-form" id="departmentForm">
+            <div class="employee-form-grid">
+                <div class="employee-field department-field"><label for="departmentName">Department name <span>*</span></label><input id="departmentName" name="name" type="text" placeholder="Finance" maxlength="80" autocomplete="organization-title" required></div>
+                <div class="employee-field department-field"><label for="departmentCode">Department code</label><input id="departmentCode" name="code" type="text" placeholder="FIN" maxlength="12" autocomplete="off"></div>
+                <div class="employee-field department-field"><label for="departmentLead">Department head</label><select id="departmentLead" name="lead"><option value="">Select an employee</option>${employeeRows.map(employee => `<option value="${escapeHtml(employee.name)}">${escapeHtml(employee.name)}</option>`).join('')}</select></div>
+                <div class="employee-field department-field"><label for="departmentStatus">Status</label><select id="departmentStatus" name="status"><option>Active</option><option>Inactive</option></select></div>
+                <div class="employee-field department-field department-description-field"><label for="departmentDescription">Description</label><textarea id="departmentDescription" name="description" rows="4" maxlength="500" placeholder="What does this team do?"></textarea><small>A short summary shown on the department card.</small></div>
+            </div>
+            <fieldset class="department-color-field">
+                <legend>Card color</legend>
+                <div class="department-color-options">
+                    <label class="department-color-option mint"><input type="radio" name="color" value="mint" checked><span>Mint</span></label>
+                    <label class="department-color-option sand"><input type="radio" name="color" value="sand"><span>Sand</span></label>
+                    <label class="department-color-option lavender"><input type="radio" name="color" value="lavender"><span>Lavender</span></label>
+                </div>
+            </fieldset>
+            <div class="employee-form-actions">
+                <button class="employee-cancel secondary" type="button" data-action="cancel-add-department">Cancel</button>
+                <button class="employee-save primary" type="submit">Save department</button>
+            </div>
+        </form>
+    </section>`;
+}
+
 const workspaceConfig = {
     dashboard: { title: pageTitle.textContent, subtitle: 'A calm look at your people today.' },
     'add-employee': { title: 'Add employee', subtitle: 'Fields marked with an asterisk are required.' },
+    'add-department': { title: 'Add department', subtitle: 'Fields marked with an asterisk are required.' },
     employees: { title: 'Employees', subtitle: 'Everyone on the team, in one list.' },
     attendance: { title: 'Attendance', subtitle: 'Who is in, who is late, and who is away.' },
     leave: { title: 'Leave requests', subtitle: 'Review and decide on time off.' },
@@ -213,6 +243,7 @@ function renderHeaderActions(section) {
     const actions = {
         dashboard: `${headerSearch('Search employees')}${headerButton('Add employee', 'add-employee')}`,
         'add-employee': '',
+        'add-department': '',
         employees: headerButton('Add employee', 'add-employee'),
         attendance: `${headerButton('Export CSV', 'export-attendance', 'secondary')}${headerButton('Record attendance', 'record-attendance')}`,
         leave: headerButton('New request', 'new-leave'),
@@ -227,13 +258,19 @@ function renderWorkspace(section) {
     const config = workspaceConfig[section] || workspaceConfig.dashboard;
     activeWorkspace = section in workspaceConfig ? section : 'dashboard';
     mainContent.classList.toggle('employee-workspace', activeWorkspace === 'employees');
-    mainContent.classList.toggle('employee-form-workspace', activeWorkspace === 'add-employee');
-    pageBackLink.hidden = activeWorkspace !== 'add-employee';
+    const isFormWorkspace = activeWorkspace === 'add-employee' || activeWorkspace === 'add-department';
+    mainContent.classList.toggle('employee-form-workspace', isFormWorkspace);
+    const showDepartmentBackLink = activeWorkspace === 'employees' && employeeDepartmentBackLink;
+    pageBackLink.hidden = !isFormWorkspace && !showDepartmentBackLink;
+    const backToDepartments = activeWorkspace === 'add-department' || showDepartmentBackLink;
+    pageBackLink.href = backToDepartments ? '#departments' : '#employees';
+    pageBackLink.textContent = backToDepartments ? '← Back to departments' : '← Back to employees';
     if (activeWorkspace !== 'add-employee') employeePhotoDataUrl = '';
     pageTitle.textContent = config.title;
     pageSubtitle.textContent = config.subtitle;
     renderHeaderActions(activeWorkspace);
-    const highlightedSection = activeWorkspace === 'add-employee' ? 'employees' : activeWorkspace;
+    const highlightedSection = activeWorkspace === 'add-employee' ? 'employees' :
+        activeWorkspace === 'add-department' ? 'departments' : activeWorkspace;
     document.querySelectorAll('.nav a').forEach(link => {
         link.classList.toggle('active', link.dataset.section === highlightedSection);
     });
@@ -244,6 +281,10 @@ function renderWorkspace(section) {
     }
     if (activeWorkspace === 'add-employee') {
         workspaceContent.innerHTML = addEmployeeWorkspace();
+        return;
+    }
+    if (activeWorkspace === 'add-department') {
+        workspaceContent.innerHTML = addDepartmentWorkspace();
         return;
     }
     const renderers = {
@@ -259,6 +300,7 @@ function renderWorkspace(section) {
 }
 
 function navigateToWorkspace(section) {
+    if (section !== 'employees') employeeDepartmentBackLink = false;
     history.replaceState(null, '', section === 'dashboard' ? window.location.pathname : `#${section}`);
     activeLeaveTab = 'Pending';
     renderWorkspace(section);
@@ -311,6 +353,124 @@ function closeModal(target) {
     target.classList.remove('open');
 }
 
+function closeDepartmentDialog() {
+    if (!departmentDialog) return;
+    departmentDialog.remove();
+    departmentDialog = null;
+    if (departmentDialogTrigger?.isConnected) departmentDialogTrigger.focus();
+    departmentDialogTrigger = null;
+}
+
+function openDepartmentDialog(content, className, firstFocusableSelector) {
+    closeDepartmentDialog();
+    departmentDialogTrigger = document.activeElement;
+    departmentDialog = document.createElement('div');
+    departmentDialog.className = 'modal-backdrop open department-modal-backdrop';
+    departmentDialog.innerHTML = `<section class="modal department-modal ${className}" role="dialog" aria-modal="true" aria-labelledby="departmentDialogTitle">${content}</section>`;
+    document.body.append(departmentDialog);
+
+    departmentDialog.addEventListener('click', event => {
+        if (event.target === departmentDialog || event.target.closest('[data-close-department-dialog]')) {
+            closeDepartmentDialog();
+        }
+    });
+
+    const firstFocusable = departmentDialog.querySelector(firstFocusableSelector);
+    if (firstFocusable) setTimeout(() => firstFocusable.focus(), 50);
+}
+
+function showEditDepartmentDialog(index) {
+    const department = departments[index];
+    if (!department) return;
+
+    const employeeOptions = employeeRows.map(employee =>
+        `<option value="${escapeHtml(employee.name)}" ${department.lead === employee.name ? 'selected' : ''}>${escapeHtml(employee.name)}</option>`
+    ).join('');
+    openDepartmentDialog(`
+        <div class="modal-header">
+            <div><h2 id="departmentDialogTitle">Edit department</h2><p class="department-dialog-subtitle">Update the details for ${escapeHtml(department.name)}.</p></div>
+            <button class="close-modal" type="button" aria-label="Close dialog" data-close-department-dialog>&times;</button>
+        </div>
+        <form class="modal-form department-edit-form" data-department-index="${index}">
+            <div class="field full"><label for="editDepartmentName">Department name <span>*</span></label><input id="editDepartmentName" name="name" type="text" value="${escapeHtml(department.name)}" maxlength="80" required></div>
+            <div class="field full"><label for="editDepartmentLead">Department head</label><select id="editDepartmentLead" name="lead"><option value="" ${!department.lead || department.lead === 'Not assigned' ? 'selected' : ''}>Select an employee</option>${employeeOptions}</select></div>
+            <div class="field full"><label for="editDepartmentDescription">Description</label><textarea id="editDepartmentDescription" name="description" rows="3" maxlength="500">${escapeHtml(department.description)}</textarea></div>
+            <div class="modal-actions"><button class="secondary" type="button" data-close-department-dialog>Cancel</button><button class="primary" type="submit">Save changes</button></div>
+        </form>
+    `, 'department-edit-modal', '#editDepartmentName');
+
+    departmentDialog.querySelector('form').addEventListener('submit', event => {
+        event.preventDefault();
+        const formData = new FormData(event.currentTarget);
+        const name = String(formData.get('name') || '').trim();
+        const currentDepartment = departments[index];
+        if (!name) {
+            showToast('Enter a department name.');
+            event.currentTarget.querySelector('#editDepartmentName').focus();
+            return;
+        }
+        if (departments.some((item, itemIndex) => itemIndex !== index && item.name.toLowerCase() === name.toLowerCase())) {
+            showToast('A department with this name already exists.');
+            event.currentTarget.querySelector('#editDepartmentName').focus();
+            return;
+        }
+
+        const previousName = currentDepartment.name;
+        if (previousName !== name) {
+            [employeeRows, attendanceRows, leaveRows, payrollRows].forEach(rows => {
+                rows.forEach(row => {
+                    if (row.department === previousName) row.department = name;
+                });
+            });
+        }
+        currentDepartment.name = name;
+        currentDepartment.lead = String(formData.get('lead') || '').trim() || 'Not assigned';
+        currentDepartment.description = String(formData.get('description') || '').trim() || 'No description provided.';
+        closeDepartmentDialog();
+        renderWorkspace('departments');
+        showToast(`${name} department was updated.`);
+    });
+}
+
+function showDepartmentTeamDialog(index) {
+    const department = departments[index];
+    if (!department) return;
+    const members = employeeRows.filter(employee => employee.department === department.name).slice(0, 5);
+    const memberRows = members.map((employee, memberIndex) => `
+        <div class="department-team-member">
+            <span class="department-team-avatar tone-${memberIndex % 3}">${escapeHtml(employee.initials)}</span>
+            <span><strong>${escapeHtml(employee.name)}</strong><small>${escapeHtml(employee.role || 'Team member')}</small></span>
+        </div>
+    `).join('');
+
+    openDepartmentDialog(`
+        <div class="modal-header">
+            <div><h2 id="departmentDialogTitle">${escapeHtml(department.name)} team</h2><p class="department-dialog-subtitle">${department.count} people · led by ${escapeHtml(department.lead)}</p></div>
+            <button class="close-modal" type="button" aria-label="Close dialog" data-close-department-dialog>&times;</button>
+        </div>
+        <div class="department-team-list">${memberRows || '<p class="department-team-empty">No employees are assigned to this department yet.</p>'}</div>
+        <div class="department-team-footer">
+            <span>Showing ${members.length} of ${department.count} people.</span>
+            <div class="department-team-actions">
+                <button class="secondary" type="button" data-close-department-dialog>Close</button>
+                <button class="primary" type="button" data-see-department-employees="${index}">See all employees</button>
+            </div>
+        </div>
+    `, 'department-team-modal', '[data-close-department-dialog]');
+
+    departmentDialog.querySelector('[data-see-department-employees]').addEventListener('click', () => {
+        const departmentName = department.name;
+        closeDepartmentDialog();
+        employeeDepartmentBackLink = true;
+        navigateToWorkspace('employees');
+        const departmentFilter = workspaceContent.querySelector('[data-filter="department"]');
+        if (departmentFilter) {
+            departmentFilter.value = departmentName;
+            applyWorkspaceFilters();
+        }
+    });
+}
+
 headerActions.addEventListener('click', event => {
     const button = event.target.closest('[data-header-action]');
     if (!button) return;
@@ -319,13 +479,16 @@ headerActions.addEventListener('click', event => {
         'export-attendance': 'Attendance CSV export is ready.',
         'record-attendance': 'Attendance entry is ready.',
         'new-leave': 'Leave request form is ready.',
-        'add-department': 'Department form is ready.',
         'export-payroll': 'Payroll CSV export is ready.',
         'generate-payroll': 'Payroll generation is ready.'
     };
 
     if (button.dataset.headerAction === 'add-employee') {
         navigateToWorkspace('add-employee');
+        return;
+    }
+    if (button.dataset.headerAction === 'add-department') {
+        navigateToWorkspace('add-department');
         return;
     }
 
@@ -343,7 +506,10 @@ document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
 });
 
 document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closeModal(reviewModal);
+    if (event.key === 'Escape') {
+        closeModal(reviewModal);
+        closeDepartmentDialog();
+    }
 });
 
 function resetEmployeePhotoPreview() {
@@ -403,6 +569,34 @@ function handleEmployeePhotoChange(input) {
 }
 
 workspaceContent.addEventListener('submit', event => {
+    if (event.target.matches('#departmentForm')) {
+        event.preventDefault();
+        const formData = new FormData(event.target);
+        const name = String(formData.get('name') || '').trim();
+        if (!name) {
+            showToast('Enter a department name.');
+            workspaceContent.querySelector('#departmentName').focus();
+            return;
+        }
+        if (departments.some(department => department.name.toLowerCase() === name.toLowerCase())) {
+            showToast('A department with this name already exists.');
+            workspaceContent.querySelector('#departmentName').focus();
+            return;
+        }
+
+        departments.push({
+            name,
+            code: String(formData.get('code') || '').trim().toUpperCase(),
+            count: 0,
+            description: String(formData.get('description') || '').trim() || 'No description provided.',
+            lead: String(formData.get('lead') || '').trim() || 'Not assigned',
+            status: String(formData.get('status') || 'Active'),
+            color: String(formData.get('color') || 'mint')
+        });
+        navigateToWorkspace('departments');
+        showToast(`${name} department was added successfully.`);
+        return;
+    }
     if (!event.target.matches('#employeeForm')) return;
     event.preventDefault();
     const form = event.target;
@@ -464,6 +658,11 @@ document.getElementById('declineRequest').addEventListener('click', () => {
 
 pageBackLink.addEventListener('click', event => {
     event.preventDefault();
+    if (activeWorkspace === 'add-department' || (activeWorkspace === 'employees' && employeeDepartmentBackLink)) {
+        employeeDepartmentBackLink = false;
+        navigateToWorkspace('departments');
+        return;
+    }
     navigateToWorkspace('employees');
 });
 
@@ -506,6 +705,11 @@ workspaceContent.addEventListener('click', event => {
         return;
     }
 
+    if (action === 'cancel-add-department') {
+        navigateToWorkspace('departments');
+        return;
+    }
+
     if (action === 'apply-filters') {
         applyWorkspaceFilters();
         return;
@@ -529,11 +733,19 @@ workspaceContent.addEventListener('click', event => {
         return;
     }
 
+    if (action === 'edit-department' || action === 'view-department') {
+        const departmentIndex = departments.findIndex(department => department.name === name);
+        if (action === 'edit-department') {
+            showEditDepartmentDialog(departmentIndex);
+        } else {
+            showDepartmentTeamDialog(departmentIndex);
+        }
+        return;
+    }
+
     const messages = {
         'view-employee': `Opening ${name}'s employee profile.`,
         'edit-employee': `Editing ${name}'s profile.`,
-        'view-department': `Opening the ${name} team.`,
-        'edit-department': `Editing the ${name} department.`,
         'payroll-view': `Opening ${name}'s payroll record.`,
         'generate-report': `Generating ${name} report.`,
         'print-report': `Preparing ${name} for printing.`,

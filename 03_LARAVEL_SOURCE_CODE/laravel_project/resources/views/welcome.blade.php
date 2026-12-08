@@ -4,9 +4,9 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PeopleSphere - Dashboard</title>
-    <link rel="stylesheet" href="{{ asset('css/peoplesphere.css') }}?v={{ filemtime(public_path('css/peoplesphere.css')) }}">
+    <link rel="stylesheet" href="{{ asset('css/peoplesphere.css') }}?v={{ hash_file('sha256', public_path('css/peoplesphere.css')) }}">
     <script src="{{ asset('js/profile-menu.js') }}" defer></script>
-    <script src="{{ asset('js/peoplesphere.js') }}?v={{ filemtime(public_path('js/peoplesphere.js')) }}" defer></script>
+    <script src="{{ asset('js/peoplesphere.js') }}?v={{ hash_file('sha256', public_path('js/peoplesphere.js')) }}" defer></script>
 </head>
 <body>
 <div class="app">
