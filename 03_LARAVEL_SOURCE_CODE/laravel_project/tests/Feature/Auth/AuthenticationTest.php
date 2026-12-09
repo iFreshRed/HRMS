@@ -17,7 +17,8 @@ class AuthenticationTest extends TestCase
         $response->assertOk()
             ->assertSee('A calm home for')
             ->assertSee('Sign in to continue to your dashboard.')
-            ->assertSee('Create an account')
+            ->assertSee('Need an account? Contact your administrator.')
+            ->assertDontSee('Create an account')
             ->assertSee('placeholder="you@gmail.com"', false);
     }
 
@@ -31,19 +32,23 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('home', absolute: false));
+        $response->assertRedirect(route('dashboard', absolute: false));
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void
     {
         $user = User::factory()->create();
 
-        $this->post('/login', [
+        $this->from('/login')->post('/login', [
             'email' => $user->email,
             'password' => 'wrong-password',
-        ]);
+        ])->assertRedirect('/login');
 
         $this->assertGuest();
+
+        $this->get('/login')
+            ->assertOk()
+            ->assertDontSee('value="'.$user->email.'"', false);
     }
 
     public function test_users_can_logout(): void
@@ -60,21 +65,28 @@ class AuthenticationTest extends TestCase
             ->assertSee('your people.');
     }
 
-    public function test_dashboard_route_redirects_to_people_sphere_home(): void
+    public function test_admin_accounts_can_open_the_dashboard(): void
     {
-        $user = User::factory()->create(['email_verified_at' => now()]);
+        $user = User::factory()->create([
+            'email_verified_at' => now(),
+            'role' => 'admin',
+        ]);
 
         $this->actingAs($user)
             ->get(route('dashboard', absolute: false))
-            ->assertRedirect(route('home', absolute: false));
+            ->assertOk()
+            ->assertSeeText("Good morning, {$user->name}");
     }
 
     public function test_dashboard_greeting_uses_the_authenticated_users_name(): void
     {
-        $user = User::factory()->create(['name' => 'Justine My Account']);
+        $user = User::factory()->create([
+            'name' => 'Justine My Account',
+            'role' => 'admin',
+        ]);
 
         $this->actingAs($user)
-            ->get(route('home', absolute: false))
+            ->get(route('dashboard', absolute: false))
             ->assertOk()
             ->assertSeeText("Good morning, {$user->name}");
     }

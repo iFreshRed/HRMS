@@ -1,0 +1,184 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class AdminEmployeeAccountTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_public_registration_is_unavailable(): void
+    {
+        $this->get('/register')->assertNotFound();
+        $this->post('/register')->assertNotFound();
+    }
+
+    public function test_admin_can_create_an_employee_account_that_can_sign_in(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $temporaryPassword = 'temporary-password';
+
+        $this->actingAs($admin)
+            ->get(route('admin.employees.create', absolute: false))
+            ->assertOk()
+            ->assertSee('Create an employee account for them to sign in.')
+            ->assertSee('Temporary password')
+            ->assertSee('Select department')
+            ->assertSee('CCS');
+
+        $response = $this->post(route('admin.employees.store', absolute: false), [
+            'firstName' => 'Taylor',
+            'lastName' => 'Employee',
+            'employeeNo' => 'EMP-0033',
+            'email' => 'taylor@example.com',
+            'department' => 'CCS',
+            'password' => $temporaryPassword,
+            'password_confirmation' => $temporaryPassword,
+            'role' => 'admin',
+        ]);
+
+        $response->assertRedirect(route('dashboard', absolute: false));
+        $this->assertDatabaseHas('users', [
+            'name' => 'Taylor Employee',
+            'employee_number' => 'EMP-0033',
+            'email' => 'taylor@example.com',
+            'department' => 'CCS',
+            'role' => 'employee',
+        ]);
+
+        $this->get(route('dashboard', absolute: false))
+            ->assertOk()
+            ->assertSee('window.peopleSphereEmployeeAccounts =', false)
+            ->assertSee('Taylor Employee')
+            ->assertSee('taylor@example.com')
+            ->assertSee('EMP-0033');
+
+        $employee = User::query()->where('email', 'taylor@example.com')->firstOrFail();
+        $this->assertTrue(Hash::check($temporaryPassword, $employee->password));
+
+        $this->post(route('logout', absolute: false));
+        $this->post(route('login', absolute: false), [
+            'email' => 'taylor@example.com',
+            'password' => $temporaryPassword,
+        ])->assertRedirect(route('employee.workspace', absolute: false));
+        $this->assertAuthenticatedAs($employee);
+        $this->get(route('employee.workspace', absolute: false))
+            ->assertOk()
+            ->assertSee('Department:')
+            ->assertSee('CCS')
+            ->assertSee('data-section="profile"', false)
+            ->assertSee('data-section="roster"', false)
+            ->assertSee('data-section="documents"', false)
+            ->assertSee('data-section="leave-request"', false);
+    }
+
+    public function test_admin_can_permanently_delete_an_employee_account_and_its_related_data(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $employee = User::factory()->create(['role' => 'employee']);
+        $leaveRequest = $employee->leaveRequests()->create([
+            'leave_type' => 'Vacation',
+            'start_date' => '2026-12-15',
+            'end_date' => '2026-12-16',
+            'days_requested' => 2,
+            'reason' => 'Family event',
+        ]);
+        $shift = $employee->shifts()->create([
+            'shift_date' => '2026-12-15',
+            'start_time' => '09:00',
+            'end_time' => '17:00',
+        ]);
+        DB::table('sessions')->insert([
+            'id' => 'employee-session',
+            'user_id' => $employee->getKey(),
+            'ip_address' => '127.0.0.1',
+            'user_agent' => 'Feature test',
+            'payload' => '',
+            'last_activity' => time(),
+        ]);
+        DB::table('password_reset_tokens')->insert([
+            'email' => $employee->email,
+            'token' => 'reset-token',
+            'created_at' => now(),
+        ]);
+
+        $this->actingAs($admin)
+            ->deleteJson(route('admin.employees.destroy', ['employee' => $employee->getKey()], absolute: false))
+            ->assertOk()
+            ->assertJson(['message' => 'Employee account deleted.']);
+
+        $this->assertDatabaseMissing('users', ['id' => $employee->getKey()]);
+        $this->assertDatabaseMissing('leave_requests', ['id' => $leaveRequest->id]);
+        $this->assertDatabaseMissing('employee_shifts', ['id' => $shift->id]);
+        $this->assertDatabaseMissing('sessions', ['id' => 'employee-session']);
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $employee->email]);
+        $this->get(route('dashboard', absolute: false))
+            ->assertOk()
+            ->assertDontSee($employee->email);
+    }
+
+    public function test_only_admins_can_delete_employee_accounts_and_admin_accounts_are_protected(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $employee = User::factory()->create(['role' => 'employee']);
+        $anotherAdmin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($employee)
+            ->deleteJson(route('admin.employees.destroy', ['employee' => $anotherAdmin->getKey()], absolute: false))
+            ->assertForbidden();
+
+        $this->actingAs($admin)
+            ->deleteJson(route('admin.employees.destroy', ['employee' => $anotherAdmin->getKey()], absolute: false))
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('users', ['id' => $employee->getKey()]);
+        $this->assertDatabaseHas('users', ['id' => $anotherAdmin->getKey()]);
+    }
+
+    public function test_employees_cannot_access_admin_employee_creation(): void
+    {
+        $employee = User::factory()->create(['role' => 'employee']);
+
+        $this->actingAs($employee)
+            ->get(route('admin.employees.create', absolute: false))
+            ->assertForbidden();
+
+        $this->post(route('admin.employees.store', absolute: false), [
+            'firstName' => 'Another',
+            'lastName' => 'Employee',
+            'employeeNo' => 'EMP-0034',
+            'email' => 'another@example.com',
+            'department' => 'CCS',
+            'password' => 'temporary-password',
+            'password_confirmation' => 'temporary-password',
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('users', ['email' => 'another@example.com']);
+    }
+
+    public function test_admin_cannot_assign_an_unknown_department(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->from(route('admin.employees.create', absolute: false))
+            ->post(route('admin.employees.store', absolute: false), [
+                'firstName' => 'New',
+                'lastName' => 'Employee',
+                'employeeNo' => 'EMP-0035',
+                'email' => 'new@example.com',
+                'department' => 'Unknown Department',
+                'password' => 'temporary-password',
+                'password_confirmation' => 'temporary-password',
+            ])
+            ->assertRedirect(route('admin.employees.create', absolute: false))
+            ->assertSessionHasErrors('department');
+
+        $this->assertDatabaseMissing('users', ['email' => 'new@example.com']);
+    }
+}

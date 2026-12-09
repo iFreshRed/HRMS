@@ -9,7 +9,7 @@
 
         <div class="field">
             <label for="email">Email</label>
-            <input id="email" type="email" name="email" value="{{ old('email') }}" placeholder="you@gmail.com" required autofocus autocomplete="username">
+            <input id="email" type="email" name="email" placeholder="you@gmail.com" required autofocus autocomplete="username">
             @error('email')
                 <p class="field-error">{{ $message }}</p>
             @enderror
@@ -39,7 +39,5 @@
         <button class="primary login-submit" type="submit">Sign in</button>
     </form>
 
-    @if (Route::has('register'))
-        <p class="login-register">New to PeopleSphere? <a href="{{ route('register') }}">Create an account</a></p>
-    @endif
+    <p class="login-register">Need an account? Contact your administrator.</p>
 </x-guest-layout>

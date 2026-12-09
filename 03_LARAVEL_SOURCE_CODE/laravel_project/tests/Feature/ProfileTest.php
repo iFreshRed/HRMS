@@ -25,6 +25,7 @@ class ProfileTest extends TestCase
             ->assertSee($user->name)
             ->assertSee('Profile information')
             ->assertSee('Edit profile picture')
+            ->assertSee('Date of birth')
             ->assertSee('Update password');
     }
 
@@ -37,6 +38,7 @@ class ProfileTest extends TestCase
             ->patch('/profile', [
                 'name' => 'Test User',
                 'email' => 'test@example.com',
+                'date_of_birth' => '1995-08-12',
             ]);
 
         $response
@@ -47,7 +49,25 @@ class ProfileTest extends TestCase
 
         $this->assertSame('Test User', $user->name);
         $this->assertSame('test@example.com', $user->email);
+        $this->assertSame('1995-08-12', $user->refresh()->date_of_birth->toDateString());
         $this->assertNull($user->email_verified_at);
+    }
+
+    public function test_profile_birthday_cannot_be_in_the_future(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->from('/profile')
+            ->patch('/profile', [
+                'name' => $user->name,
+                'email' => $user->email,
+                'date_of_birth' => now('Asia/Manila')->addDay()->toDateString(),
+            ])
+            ->assertSessionHasErrors('date_of_birth')
+            ->assertRedirect('/profile');
+
+        $this->assertNull($user->refresh()->date_of_birth);
     }
 
     public function test_profile_picture_can_be_uploaded_as_a_png(): void

@@ -3,8 +3,17 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>PeopleSphere - Dashboard</title>
     <link rel="stylesheet" href="{{ asset('css/peoplesphere.css') }}?v={{ hash_file('sha256', public_path('css/peoplesphere.css')) }}">
+    <script>
+        window.peopleSphereLeaveRequests = @js($leaveRequests);
+        window.peopleSphereLeaveUpdateUrl = @js(route('admin.leave-requests.update', ['leaveRequest' => '__REQUEST_ID__'], absolute: false));
+        window.peopleSphereEmployeeCreateUrl = @js(route('admin.employees.create', absolute: false));
+        window.peopleSphereEmployeeDeleteUrl = @js(route('admin.employees.destroy', ['employee' => '__EMPLOYEE_ID__'], absolute: false));
+        window.peopleSphereDepartments = @js(config('departments.list', []));
+        window.peopleSphereEmployeeAccounts = @js($employeeAccounts);
+    </script>
     <script src="{{ asset('js/profile-menu.js') }}" defer></script>
     <script src="{{ asset('js/peoplesphere.js') }}?v={{ hash_file('sha256', public_path('js/peoplesphere.js')) }}" defer></script>
 </head>
@@ -28,9 +37,13 @@
             </div>
         </header>
 
+        @if (session('status'))
+            <p class="account-alert" role="status">{{ session('status') }}</p>
+        @endif
+
         <div id="workspaceContent">
         <section class="stats" aria-label="Workforce summary">
-            <article class="stat"><span class="stat-label">Total employees</span><strong class="stat-value">32</strong></article>
+            <article class="stat"><span class="stat-label">Total employees</span><strong class="stat-value" data-total-employee-count>32</strong></article>
             <article class="stat present"><span class="stat-label">Present today</span><strong class="stat-value">24</strong></article>
             <article class="stat leave"><span class="stat-label">On leave</span><strong class="stat-value">4</strong></article>
             <article class="stat pending"><span class="stat-label">Pending leave requests</span><strong class="stat-value">3</strong></article>
@@ -38,13 +51,23 @@
 
         <section class="grid">
             <article class="card">
-                <div class="card-heading"><h2>Attendance this week</h2></div>
-                <div class="chart">
-                    <div class="bar-wrap"><div class="bar" style="height:128px"></div><span class="day">Mon</span></div>
-                    <div class="bar-wrap"><div class="bar" style="height:137px"></div><span class="day">Tue</span></div>
-                    <div class="bar-wrap"><div class="bar" style="height:124px"></div><span class="day">Wed</span></div>
-                    <div class="bar-wrap"><div class="bar" style="height:133px"></div><span class="day">Thu</span></div>
-                    <div class="bar-wrap"><div class="bar light" style="height:109px"></div><span class="day">Fri</span></div>
+                <div class="card-heading">
+                    <h2>Attendance this week</h2>
+                    <span class="weekly-attendance-range" data-weekly-attendance-range></span>
+                </div>
+                <div class="weekly-attendance-panel" data-weekly-attendance-chart>
+                    <div class="weekly-attendance-ring" data-weekly-attendance-ring aria-hidden="true">
+                        <div class="weekly-attendance-center">
+                            <strong data-weekly-attendance-total>0</strong>
+                            <span>weekly records</span>
+                        </div>
+                    </div>
+                    <ul class="weekly-attendance-legend" aria-label="Weekly attendance status totals">
+                        <li><span class="weekly-attendance-name"><i class="weekly-attendance-dot present"></i>Present</span><strong data-weekly-attendance-count="Present">0</strong><span data-weekly-attendance-percent="Present">0%</span></li>
+                        <li><span class="weekly-attendance-name"><i class="weekly-attendance-dot late"></i>Late</span><strong data-weekly-attendance-count="Late">0</strong><span data-weekly-attendance-percent="Late">0%</span></li>
+                        <li><span class="weekly-attendance-name"><i class="weekly-attendance-dot on-leave"></i>On leave</span><strong data-weekly-attendance-count="On leave">0</strong><span data-weekly-attendance-percent="On leave">0%</span></li>
+                        <li><span class="weekly-attendance-name"><i class="weekly-attendance-dot absent"></i>Absent</span><strong data-weekly-attendance-count="Absent">0</strong><span data-weekly-attendance-percent="Absent">0%</span></li>
+                    </ul>
                 </div>
             </article>
 
@@ -71,7 +94,7 @@
 
             <article class="card departments-card">
                 <div class="card-heading"><h2>Headcount by department</h2></div>
-                <div class="departments">
+                <div class="departments" data-dashboard-headcounts>
                     <div class="dept"><span class="dept-name">CCS</span><div class="track"><div class="fill" style="width:100%"></div></div><strong class="dept-count">6</strong></div>
                     <div class="dept"><span class="dept-name">NURSING</span><div class="track"><div class="fill" style="width:100%"></div></div><strong class="dept-count">6</strong></div>
                     <div class="dept"><span class="dept-name">CUSTOMS</span><div class="track"><div class="fill" style="width:83%"></div></div><strong class="dept-count">5</strong></div>
@@ -111,14 +134,19 @@
     </div>
 </div>
 
-<div class="modal-backdrop" id="payrollDetailModal" role="dialog" aria-modal="true" aria-labelledby="payrollDetailTitle">
-    <div class="modal payroll-detail-modal">
+<div class="modal-backdrop" id="employeeProfileModal" role="dialog" aria-modal="true" aria-labelledby="employeeProfileTitle">
+    <div class="modal employee-profile-modal">
         <div class="modal-header">
-            <h2 id="payrollDetailTitle">Payroll record</h2>
-            <button class="close-modal" type="button" aria-label="Close payroll record">&times;</button>
+            <div class="employee-profile-heading">
+                <span class="employee-profile-avatar" id="employeeProfileAvatar" aria-hidden="true"></span>
+                <div>
+                    <h2 id="employeeProfileTitle">Employee profile</h2>
+                    <p class="employee-profile-subtitle" id="employeeProfileSubtitle"></p>
+                </div>
+            </div>
+            <button class="close-modal" type="button" aria-label="Close employee profile">&times;</button>
         </div>
-        <p class="payroll-detail-employee" id="payrollDetailEmployee"></p>
-        <div class="payroll-detail-grid" id="payrollDetailFields"></div>
+        <div class="employee-profile-grid" id="employeeProfileFields"></div>
     </div>
 </div>
 

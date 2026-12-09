@@ -1,6 +1,8 @@
 @php
     $nameParts = array_values(array_filter(explode(' ', trim($user->name))));
     $profileInitials = strtoupper(substr($nameParts[0] ?? 'U', 0, 1).substr($nameParts[1] ?? '', 0, 1));
+    $isEmployee = $user->role === 'employee';
+    $profileReturnUrl = $isEmployee ? route('employee.workspace', absolute: false).'#profile' : route('home');
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -13,7 +15,10 @@
 </head>
 <body>
 <div class="app">
-    @include('partials.people-sidebar', ['workspaceBaseUrl' => route('home')])
+    @include('partials.people-sidebar', [
+        'workspaceBaseUrl' => $isEmployee ? route('employee.workspace', absolute: false) : route('home'),
+        'activeSection' => $isEmployee ? 'profile' : '',
+    ])
 
     <main class="main">
         <header class="topbar">
@@ -21,7 +26,7 @@
                 <h1>My profile</h1>
                 <p class="subtitle">Manage your personal information and account security.</p>
             </div>
-            <a class="secondary profile-back" href="{{ route('home') }}">Back to dashboard</a>
+            <a class="secondary profile-back" href="{{ $profileReturnUrl }}">{{ $isEmployee ? 'Back to profile' : 'Back to dashboard' }}</a>
         </header>
 
         <div class="account-page">
@@ -72,6 +77,15 @@
                             <label for="email">Email address</label>
                             <input id="email" name="email" type="email" value="{{ old('email', $user->email) }}" maxlength="255" autocomplete="email" required>
                             @error('email')
+                                <p class="field-error">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div class="field">
+                            <label for="date_of_birth">Date of birth</label>
+                            <input id="date_of_birth" name="date_of_birth" type="date" value="{{ old('date_of_birth', $user->date_of_birth ? $user->date_of_birth->format('Y-m-d') : '') }}" max="{{ now('Asia/Manila')->toDateString() }}" autocomplete="bday">
+                            <small class="account-photo-help">Your name and birthday month/day appear to coworkers in the upcoming birthdays list.</small>
+                            @error('date_of_birth')
                                 <p class="field-error">{{ $message }}</p>
                             @enderror
                         </div>

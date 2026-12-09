@@ -73,6 +73,10 @@
             --warm-border: #EADFD4;
             --warm-text: #3B3A36;
             --warm-text-soft: #4A4740;
+            --weekly-present: #2F7260;
+            --weekly-late: #E28A00;
+            --weekly-leave: #7545C8;
+            --weekly-absent: #D63F45;
             --white: #FFFFFF;
             --glass: rgba(255,255,255,.75);
             --font-body: Inter, system-ui, sans-serif;
@@ -145,6 +149,7 @@
         .ui-icon[data-icon="departments"] { -webkit-mask-image: url("/assets/icons/departments.svg"); mask-image: url("/assets/icons/departments.svg"); }
         .ui-icon[data-icon="payroll"] { -webkit-mask-image: url("/assets/icons/payroll.svg"); mask-image: url("/assets/icons/payroll.svg"); }
         .ui-icon[data-icon="reports"] { -webkit-mask-image: url("/assets/icons/reports.svg"); mask-image: url("/assets/icons/reports.svg"); }
+        .ui-icon[data-icon="view"] { -webkit-mask-image: url("/assets/icons/view.svg"); mask-image: url("/assets/icons/view.svg"); }
         .ui-icon[data-icon="edit"] { -webkit-mask-image: url("/assets/icons/edit.svg"); mask-image: url("/assets/icons/edit.svg"); }
         .ui-icon[data-icon="delete"] { -webkit-mask-image: url("/assets/icons/delete.svg"); mask-image: url("/assets/icons/delete.svg"); }
         .ui-icon[data-icon="plus"] { -webkit-mask-image: url("/assets/icons/plus.svg"); mask-image: url("/assets/icons/plus.svg"); }
@@ -199,7 +204,7 @@
             padding: 18px 20px; display: flex; flex-direction: column; justify-content: space-between;
         }
         .stat-label { color: var(--warm-text); font-size: 12px; }
-        .stat-value { font-family: var(--font-display); font-size: 28px; line-height: 1; font-weight: 700; }
+        .stat-value { font-family: var(--font-display); font-size: 28px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
         .stat.present { background: var(--sand); }
         .stat.leave { background: var(--lavender); }
         .stat.pending { background: var(--rust); border-color: var(--rust); color: var(--white); }
@@ -210,11 +215,30 @@
         .card h2 { margin: 0; font-family: var(--font-display); font-size: 15px; }
         .card-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
 
-        .chart { height: 205px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; align-items: end; padding: 8px 6px 23px; position: relative; }
-        .bar-wrap { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; position: relative; z-index: 1; }
-        .bar { width: 24px; max-height: 145px; background: var(--green); border-radius: 12px 12px 0 0; }
-        .bar.light { background: var(--mint-bar); }
-        .day { position: absolute; bottom: -21px; color: var(--muted); font-size: 11px; }
+        .weekly-attendance-range { max-width: 58%; border-radius: 999px; background: var(--mint); color: var(--forest); padding: 5px 8px; font-size: 9px; font-weight: 700; text-align: center; white-space: nowrap; }
+        .weekly-attendance-panel { display: grid; grid-template-columns: minmax(118px, 150px) minmax(0, 1fr); align-items: center; gap: 16px; }
+        .weekly-attendance-ring { position: relative; width: min(100%, 150px); aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(from -90deg, var(--weekly-attendance-gradient, var(--line) 0% 100%)); }
+        .weekly-attendance-ring::after { position: absolute; inset: 17px; border-radius: 50%; background: var(--surface); box-shadow: inset 0 0 0 1px rgba(35,64,56,.04); content: ""; }
+        .weekly-attendance-center { position: relative; z-index: 1; display: grid; justify-items: center; gap: 2px; text-align: center; }
+        .weekly-attendance-center strong { color: var(--ink); font: 700 25px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+        .weekly-attendance-center span { color: var(--muted); font-size: 9px; }
+        .weekly-attendance-legend { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+        .weekly-attendance-legend li { display: grid; grid-template-columns: minmax(0, 1fr) auto 38px; align-items: center; gap: 7px; border-bottom: 1px solid var(--line); padding: 5px 0; }
+        .weekly-attendance-legend li:last-child { border-bottom: 0; }
+        .weekly-attendance-name { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--warm-text); font-size: 10px; white-space: nowrap; }
+        .weekly-attendance-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--weekly-present); }
+        .weekly-attendance-dot.late { background: var(--weekly-late); }
+        .weekly-attendance-dot.on-leave { background: var(--weekly-leave); }
+        .weekly-attendance-dot.absent { background: var(--weekly-absent); }
+        .weekly-attendance-legend strong { color: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; text-align: right; }
+        .weekly-attendance-legend li > span:last-child { color: var(--muted); font-size: 9px; font-variant-numeric: tabular-nums; text-align: right; }
+        .weekly-attendance-panel.is-animated .weekly-attendance-ring { animation: weekly-attendance-ring-enter .72s cubic-bezier(.2,.8,.2,1) both; }
+        .weekly-attendance-panel.is-animated .weekly-attendance-legend li { animation: weekly-attendance-legend-enter .42s ease-out both; }
+        .weekly-attendance-panel.is-animated .weekly-attendance-legend li:nth-child(2) { animation-delay: .08s; }
+        .weekly-attendance-panel.is-animated .weekly-attendance-legend li:nth-child(3) { animation-delay: .16s; }
+        .weekly-attendance-panel.is-animated .weekly-attendance-legend li:nth-child(4) { animation-delay: .24s; }
+        @keyframes weekly-attendance-ring-enter { from { opacity: 0; transform: scale(.78) rotate(-18deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+        @keyframes weekly-attendance-legend-enter { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: translateX(0); } }
 
         .leave-list { display: grid; }
         .leave-list .leave { height: 62px; border-top: 1px solid var(--line); display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; }
@@ -232,21 +256,19 @@
             position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
             background: rgba(35,64,56,.38); backdrop-filter: blur(3px); padding: 20px;
         }
-        .modal-backdrop.open { display: flex; }
+        .modal-backdrop.open { display: flex; animation: modal-backdrop-enter .24s ease-out both; }
+        .modal-backdrop.open > .modal { animation: modal-content-enter .34s cubic-bezier(.2,.8,.2,1) both; }
         .modal {
             width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto;
             background: var(--surface); border-radius: 12px; box-shadow: 0 24px 60px rgba(35,64,56,.20);
             padding: 24px;
         }
+        @keyframes modal-backdrop-enter { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes modal-content-enter { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
         .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
         .modal-header h2 { font-family: var(--font-display); margin: 0; font-size: 21px; }
         .close-modal { width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--mint-soft); color: var(--forest); cursor: pointer; font-size: 20px; transition: background .18s ease, transform .18s ease; }
         .close-modal:hover { background: var(--mint); transform: rotate(8deg); }
-        .payroll-detail-employee { margin: -4px 0 16px; color: var(--muted); font-size: 13px; }
-        .payroll-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-        .payroll-detail-field { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); }
-        .payroll-detail-field span { color: var(--muted); font-size: 11px; }
-        .payroll-detail-field strong { color: var(--ink); font-size: 14px; }
         .leave-view { border-radius: 999px; background: var(--mint); color: var(--forest); padding: 8px 14px; }
         .leave-view:hover { background: #cfe2d9; }
         .modal.leave-detail-modal { width: min(560px, calc(100vw - 32px)); }
@@ -256,6 +278,17 @@
         .leave-detail-field span { color: var(--muted); font-size: 11px; }
         .leave-detail-field strong, .leave-detail-field p { margin: 0; color: var(--ink); font-size: 14px; line-height: 1.5; }
         .leave-detail-field.full { grid-column: 1 / -1; }
+        .modal.employee-profile-modal { width: min(560px, calc(100vw - 32px)); }
+        .employee-profile-modal .modal-header { align-items: flex-start; }
+        .employee-profile-heading { display: flex; align-items: center; gap: 14px; min-width: 0; }
+        .employee-profile-heading > div { min-width: 0; }
+        .employee-profile-avatar { display: grid; flex: 0 0 52px; width: 52px; height: 52px; place-items: center; overflow: hidden; border-radius: 50%; background: var(--mint); color: var(--forest); font-size: 14px; font-weight: 700; }
+        .employee-profile-avatar img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+        .employee-profile-subtitle { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+        .employee-profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .employee-profile-field { display: grid; gap: 8px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); }
+        .employee-profile-field span { color: var(--muted); font-size: 11px; }
+        .employee-profile-field strong { color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
         .modal.report-preview-modal { width: min(900px, calc(100vw - 32px)); }
         .report-preview-modal .modal-header { align-items: flex-start; }
         .report-preview-summary { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
@@ -306,6 +339,7 @@
             border-color: var(--mint-bar); box-shadow: 0 0 0 3px rgba(47,114,96,.1); background: var(--surface);
         }
         .filter-select-wrap, .date-picker { position: relative; min-width: 0; }
+        .date-picker-field { position: relative; }
         .native-filter-select, .native-date-input { display: none !important; }
         .filter-select-trigger, .date-picker-trigger {
             width: 100%; height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -313,15 +347,18 @@
             color: var(--warm-text); padding: 0 14px; font-size: 12px; text-align: left; cursor: pointer;
             transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
         }
+        .date-picker-trigger { display: block; appearance: none; padding-right: 42px; }
         .filter-chevron { width: 15px; height: 15px; flex: 0 0 15px; fill: none; stroke: currentColor; stroke-width: 1.6; transition: transform .18s ease; }
         .filter-select-wrap.is-open .filter-chevron { transform: rotate(180deg); }
-        .date-picker-icon { width: 17px; height: 17px; flex: 0 0 17px; fill: none; stroke: var(--green); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+        .date-picker-icon { position: absolute; top: 50%; right: 14px; transform: translateY(-50%); pointer-events: none; width: 17px; height: 17px; fill: none; stroke: var(--green); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
         .filter-select-menu, .date-calendar {
             position: absolute; top: calc(100% + 7px); left: 0; z-index: 20;
             border: 1px solid var(--warm-border); border-radius: 14px; background: var(--surface);
             box-shadow: 0 14px 34px rgba(35,64,56,.16); padding: 6px;
         }
         .filter-select-menu { width: max(100%, 170px); max-height: 240px; overflow-y: auto; }
+        .filter-select-menu:not([hidden]) { animation: filter-select-menu-enter .16s ease-out both; transform-origin: top; }
+        @keyframes filter-select-menu-enter { from { opacity: 0; transform: translateY(-4px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
         .filter-select-option {
             width: 100%; min-height: 36px; display: block; border: 0; border-radius: 9px;
             background: transparent; color: var(--warm-text); padding: 8px 10px; text-align: left;
@@ -331,6 +368,11 @@
         .filter-select-option[aria-selected="true"] { background: var(--mint); color: var(--forest); font-weight: 700; }
         .filter-toolbar .filter-select-wrap { flex: 0 1 150px; min-width: 125px; }
         .filter-toolbar .date-picker { flex: 0 1 140px; min-width: 125px; }
+        .employee-field .filter-select-wrap { width: 100%; min-width: 0; }
+        .employee-field .filter-select-trigger { height: 52px; border-radius: 20px; background: var(--canvas); color: var(--warm-text); padding: 0 20px; font: 14px var(--font-body); }
+        .employee-field .filter-select-menu { width: 100%; max-height: min(320px, 52vh); padding: 8px; border-radius: 20px; }
+        .employee-field .filter-select-option { min-height: 48px; border-radius: 14px; padding: 10px 16px; font-size: 14px; }
+        .employee-field .filter-select-option[aria-selected="true"] { background: var(--mint); color: var(--forest); font-weight: 700; }
         .date-calendar { width: min(292px, calc(100vw - 32px)); padding: 14px; }
         .date-calendar-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
         .date-calendar-header strong { color: var(--ink); font: 600 14px var(--font-body); }
@@ -388,12 +430,10 @@
         .icon-action:hover { transform: translateY(-1px); background: #cfe2d9; }
         .icon-action.danger { background: var(--rose); color: var(--rust-dark); }
         .icon-action.danger:hover { background: #efd1c8; }
-        .payroll-view { border-radius: 999px; background: var(--mint); color: var(--forest); padding: 10px 18px; }
-        .payroll-view:hover { background: #cfe2d9; }
         .workspace-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 19px; }
         .summary-card { min-height: 92px; padding: 18px 22px; border-radius: 24px; display: flex; flex-direction: column; justify-content: space-between; }
         .summary-card span { color: var(--warm-text); font-size: 11px; }
-        .summary-card strong { font: 700 29px/1 var(--font-display); color: var(--ink); }
+        .summary-card strong { font: 700 29px/1 var(--font-display); color: var(--ink); font-variant-numeric: tabular-nums; }
         .summary-card.mint { background: var(--mint); }
         .summary-card.sand { background: var(--sand); }
         .summary-card.lavender { background: var(--lavender); }
@@ -468,8 +508,18 @@
             .sidebar { position: static; width: 100%; height: auto; padding: 18px; }
             .brand { margin-bottom: 14px; }
             .nav { grid-template-columns: repeat(3, 1fr); }
-            .nav a { justify-content: center; padding: 0 6px; }
-            .nav a > span:not(.ui-icon) { display: none; }
+            .nav a {
+                min-height: 54px;
+                height: auto;
+                flex-direction: column;
+                justify-content: center;
+                gap: 4px;
+                padding: 6px 4px;
+                font-size: 10px;
+                text-align: center;
+                white-space: normal;
+            }
+            .nav a > span:not(.ui-icon) { display: block; line-height: 1.15; }
             .sidebar-footer { display: block; margin-top: 14px; padding: 14px 0 0; }
             .profile-dropdown { top: calc(100% + 8px); bottom: auto; width: min(240px, calc(100vw - 36px)); }
             .main { padding: 24px 16px; }
@@ -508,6 +558,7 @@
             .modal { width: 100%; max-height: calc(100vh - 20px); border-radius: 14px 14px 10px 10px; }
             .modal-actions { flex-direction: row; }
             .modal-actions .primary, .modal-actions .secondary { flex: 1; height: 44px; }
+            .employee-profile-grid { grid-template-columns: 1fr; }
             .card { min-height: 250px; padding: 16px; }
             .stat { min-height: 88px; padding: 16px; }
             .stat-value { font-size: 26px; }
@@ -515,7 +566,9 @@
         @media (max-width: 350px) {
             .stats { grid-template-columns: 1fr; }
             .nav { gap: 2px; }
-            .nav a { height: 40px; }
+            .nav a { min-height: 50px; height: auto; }
+            .weekly-attendance-panel { grid-template-columns: 1fr; justify-items: center; }
+            .weekly-attendance-legend { width: 100%; }
             .modal { padding: 16px; }
         }
 
@@ -703,6 +756,8 @@
         .department-color-option input { margin: 0; accent-color: var(--green); }
         .employee-form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 23px; padding-top: 21px; border-top: 1px solid var(--line); }
         .employee-form-actions .employee-cancel { width: 82px; height: 40px; border: 0; border-radius: 999px; background: #F1E8DE; color: var(--warm-text); font-size: 12px; }
+        .employee-form-actions .employee-cancel-link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+        .employee-form-actions .employee-account-submit { width: 190px; }
         .employee-form-actions .employee-cancel:hover { background: #e9ddd0; }
         .employee-form-actions .employee-save { width: 136px; height: 40px; border-radius: 999px; font-size: 12px; }
         .person-cell .leave-avatar > img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
@@ -721,9 +776,9 @@
             .employee-form-actions button { width: 100% !important; height: 44px !important; }
         }
 
-        .department-modal-backdrop { z-index: 70; animation: department-backdrop-in .2s ease-out both; }
+        .department-modal-backdrop { z-index: 70; }
         .toast { z-index: 80; }
-        .modal.department-modal { width: min(420px, calc(100vw - 32px)); padding: 30px; border-radius: 28px; animation: department-dialog-in .24s cubic-bezier(.2,.8,.2,1) both; }
+        .modal.department-modal { width: min(420px, calc(100vw - 32px)); padding: 30px; border-radius: 28px; }
         .modal.department-team-modal { width: min(500px, calc(100vw - 32px)); }
         .department-modal .modal-header { align-items: flex-start; margin-bottom: 14px; }
         .department-modal .modal-header h2 { color: var(--ink); font-size: 24px; line-height: 1.2; }
@@ -778,8 +833,6 @@
         .department-team-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 18px; }
         .department-team-footer > span { color: var(--warm-text-soft); font-size: 11px; }
         .department-team-actions { display: flex; justify-content: flex-end; gap: 9px; }
-        @keyframes department-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
-        @keyframes department-dialog-in { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
         @media (max-width: 480px) {
             .modal.department-modal { width: 100%; padding: 24px; border-radius: 24px; }
             .department-team-footer { align-items: flex-start; flex-direction: column; }
@@ -787,5 +840,319 @@
             .department-team-actions button { flex: 1; padding: 0 12px !important; }
         }
         @media (prefers-reduced-motion: reduce) {
-            .department-modal-backdrop, .modal.department-modal { animation: none; }
+            .modal-backdrop.open, .modal-backdrop.open > .modal { animation: none; }
+            .filter-select-menu:not([hidden]) { animation: none; }
+            .weekly-attendance-panel.is-animated .weekly-attendance-ring,
+            .weekly-attendance-panel.is-animated .weekly-attendance-legend li { animation: none; }
+        }
+
+        .employee-portal-content { max-width: 1050px; }
+        .employee-portal-section[hidden] { display: none; }
+        .employee-portal-card { padding: 26px; border: 1px solid var(--warm-border); border-radius: 22px; background: var(--surface); box-shadow: 0 12px 30px rgba(35,64,56,.045); }
+        .employee-portal-card > h2 { margin: 0; font: 700 24px/1.2 var(--font-display); }
+        .employee-account-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+        .employee-account-heading .preview-eyebrow { margin: 0; }
+        .employee-account-summary { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; align-items: center; gap: 20px; }
+        .employee-account-avatar { display: grid; width: 84px; height: 84px; place-items: center; border-radius: 50%; background: #DCEBE6; color: var(--forest); font: 700 32px/1 var(--font-display); }
+        .employee-account-identity { min-width: 0; }
+        .employee-account-identity h2 { margin: 0; overflow-wrap: anywhere; color: var(--ink); font: 700 30px/1.15 var(--font-display); }
+        .employee-account-name-birthday { position: relative; display: inline-block; cursor: help; }
+        .employee-account-name-birthday:focus-visible { border-radius: 3px; outline: 2px solid var(--mint-bar); outline-offset: 4px; }
+        .employee-account-birthday-bubble { position: absolute; bottom: calc(100% + 17px); left: 0; z-index: 3; width: max-content; max-width: min(280px, calc(100vw - 48px)); padding: 12px 20px; border-radius: 999px; background: #303033; box-shadow: 0 12px 25px rgba(0,0,0,.2); color: #d5d7dc; font-size: 14px; font-weight: 500; line-height: 1.35; opacity: 0; pointer-events: none; transform: translateY(6px) scale(.96); transform-origin: 30% 100%; transition: opacity .18s ease, visibility .18s ease; visibility: hidden; white-space: normal; }
+        .employee-account-birthday-bubble::before { position: absolute; bottom: -9px; left: 37%; width: 24px; height: 18px; border-radius: 0 0 50% 50%; background: inherit; content: ""; }
+        .employee-account-birthday-bubble::after { position: absolute; bottom: -24px; left: 48%; width: 11px; height: 11px; border-radius: 50%; background: inherit; content: ""; }
+        .employee-account-name-birthday:hover .employee-account-birthday-bubble,
+        .employee-account-name-birthday:focus .employee-account-birthday-bubble { animation: employee-birthday-cloud-float 2.8s ease-in-out .16s infinite; opacity: 1; visibility: visible; }
+        @keyframes employee-birthday-cloud-float {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-3px) scale(1); }
+        }
+        .employee-account-identity p { margin: 5px 0 0; overflow-wrap: anywhere; color: var(--warm-text-soft); font-size: 15px; }
+        .employee-account-id { display: inline-block; margin-top: 7px; color: var(--muted); font-size: 10px; }
+        .employee-account-id strong { color: var(--warm-text); font-weight: 700; }
+        .employee-email-status { display: inline-flex; align-items: center; justify-content: center; padding: 10px 16px; border-radius: 999px; background: #DCEBE6; color: var(--forest); font-size: 13px; font-weight: 700; white-space: nowrap; }
+        .employee-email-status.verified { background: var(--mint); color: var(--forest); }
+        .employee-email-status.unverified { background: #DCEBE6; color: var(--forest); }
+        .employee-profile-edit { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px; border-radius: 999px; text-decoration: none; }
+        .employee-leave-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+        .employee-leave-card { min-width: 0; min-height: 172px; display: flex; flex-direction: column; align-items: flex-start; padding: 19px 21px 17px; border: 1px solid rgba(38,35,31,.06); border-radius: 20px; box-shadow: 0 10px 24px rgba(35,64,56,.045); }
+        .employee-leave-card.total { background: var(--mint); color: var(--forest); }
+        .employee-leave-card.used { background: var(--sand); color: var(--gold-text); }
+        .employee-leave-card.remaining { background: var(--lavender); color: var(--purple-text); }
+        .employee-leave-card-heading { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 700; }
+        .employee-leave-caption { padding: 5px 8px; border-radius: 999px; background: rgba(255,255,255,.62); font-size: 9px; font-weight: 600; white-space: nowrap; }
+        .employee-leave-value { margin-top: 12px; font: 700 40px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+        .employee-leave-summary.is-animated .employee-leave-card { animation: employee-leave-card-enter .55s cubic-bezier(.2,.8,.2,1) both; }
+        .employee-leave-summary.is-animated .employee-leave-card:nth-child(2) { animation-delay: .12s; }
+        .employee-leave-summary.is-animated .employee-leave-card:nth-child(3) { animation-delay: .24s; }
+        @keyframes employee-leave-card-enter { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .employee-leave-unit { margin-top: 4px; font-size: 10px; font-weight: 600; opacity: .8; }
+        .employee-leave-track { width: 100%; height: 6px; overflow: hidden; margin-top: auto; border-radius: 999px; background: rgba(255,255,255,.68); }
+        .employee-leave-fill { display: block; height: 100%; border-radius: inherit; background: currentColor; transition: width 1s cubic-bezier(.2,.8,.2,1); }
+        .employee-leave-note { margin: 10px 2px 0; color: var(--muted); font-size: 10px; }
+        .employee-home-panels { display: grid; grid-template-columns: 1.05fr 1fr 1fr; gap: 14px; margin-top: 18px; }
+        .employee-home-panel { min-width: 0; padding: 18px; border: 1px solid var(--warm-border); border-radius: 18px; background: var(--surface); box-shadow: 0 8px 20px rgba(35,64,56,.035); }
+        .employee-home-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .employee-home-panel-heading .preview-eyebrow { margin: 0 0 4px; }
+        .employee-home-panel-heading h2 { margin: 0; color: var(--ink); font: 700 17px/1.2 var(--font-display); }
+        .employee-home-panel-note { min-height: 28px; margin: 8px 0 0; color: var(--muted); font-size: 9px; line-height: 1.5; }
+        .employee-calendar-controls { display: flex; align-items: center; gap: 5px; }
+        .employee-calendar-controls button { display: grid; width: 26px; height: 26px; place-items: center; border: 1px solid var(--warm-border); border-radius: 8px; background: var(--surface); color: var(--forest); font-size: 18px; line-height: 1; cursor: pointer; }
+        .employee-calendar-controls button:hover { border-color: var(--mint-bar); background: var(--mint); }
+        .employee-calendar-controls span { min-width: 72px; color: var(--warm-text); font-size: 10px; font-weight: 700; text-align: center; }
+        .employee-calendar-table { width: 100%; margin-top: 10px; border-collapse: separate; border-spacing: 3px; table-layout: fixed; }
+        .employee-calendar-table th { height: 22px; color: var(--muted); font-size: 9px; font-weight: 600; }
+        .employee-calendar-table td { padding: 0; text-align: center; }
+        .employee-calendar-day { position: relative; display: grid; min-height: 32px; place-items: center; border-radius: 9px; color: var(--warm-text); font-size: 10px; }
+        .employee-calendar-day.is-today { background: var(--mint); color: var(--forest); font-weight: 700; }
+        .employee-calendar-day.has-holiday { color: var(--gold-text); }
+        .employee-calendar-event-dots { position: absolute; bottom: 2px; left: 50%; display: flex; gap: 2px; transform: translateX(-50%); }
+        .holiday-dot, .birthday-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; }
+        .holiday-dot { background: var(--gold-text); }
+        .birthday-dot { background: var(--purple-text); }
+        .employee-calendar-legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 9px; color: var(--muted); font-size: 9px; }
+        .employee-calendar-legend span { display: inline-flex; align-items: center; gap: 5px; }
+        .employee-upcoming-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+        .employee-upcoming-list li { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+        .employee-upcoming-list li:last-child { padding-bottom: 0; border-bottom: 0; }
+        .employee-upcoming-list strong { min-width: 0; overflow-wrap: anywhere; color: var(--warm-text); font-size: 10px; line-height: 1.4; }
+        .employee-upcoming-list time { flex: 0 0 auto; padding: 5px 8px; border-radius: 999px; background: var(--mint); color: var(--forest); font-size: 9px; font-weight: 700; white-space: nowrap; }
+        .employee-birthday-name { cursor: help; text-decoration: underline dotted; text-underline-offset: 3px; }
+        .employee-birthday-name:focus-visible { border-radius: 2px; outline: 2px solid var(--mint-bar); outline-offset: 2px; }
+        .employee-home-empty { margin: 12px 0 0; color: var(--muted); font-size: 10px; line-height: 1.55; }
+        .employee-leave-request-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+        .employee-leave-request-heading h2 { margin: 0; font: 700 24px/1.2 var(--font-display); }
+        .employee-create-button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 19px; border: 0; border-radius: 999px; background: var(--green); color: var(--white); font-size: 12px; font-weight: 700; cursor: pointer; list-style: none; transition: background .18s ease, transform .18s ease; }
+        .employee-create-button:hover { background: var(--forest); transform: translateY(-1px); }
+        .employee-leave-dialog { width: min(520px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 32px); overflow-y: auto; padding: 0; border: 1px solid var(--warm-border); border-radius: 20px; background: var(--surface); color: var(--ink); box-shadow: 0 24px 70px rgba(16,40,33,.24); animation: employee-leave-dialog-in .2s ease-out both; }
+        .employee-leave-dialog::backdrop { background: rgba(16,40,33,.5); backdrop-filter: blur(3px); }
+        .employee-leave-dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 24px 24px 0; }
+        .employee-leave-dialog-header .preview-eyebrow { margin: 0 0 6px; }
+        .employee-leave-dialog-header h2 { margin: 0; color: var(--ink); font: 700 23px/1.2 var(--font-display); }
+        .employee-leave-dialog-close { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border: 1px solid var(--warm-border); border-radius: 50%; background: var(--surface); color: var(--warm-text); font-size: 22px; line-height: 1; cursor: pointer; }
+        .employee-leave-dialog-close:hover { background: var(--mint); color: var(--forest); }
+        .employee-leave-form { margin: 0; padding: 20px 24px 24px; border: 0; border-radius: 0; background: transparent; }
+        @keyframes employee-leave-dialog-in { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+        .employee-leave-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+        .employee-leave-form .field input, .employee-leave-form .field select, .employee-leave-form .field textarea { width: 100%; min-width: 0; min-height: 44px; border: 1px solid var(--warm-border); border-radius: 10px; padding: 10px 13px; background: var(--surface); color: var(--ink); font: 13px var(--font-body); }
+        .employee-leave-form .field textarea { min-height: 105px; resize: vertical; }
+        .employee-leave-form .field input:focus, .employee-leave-form .field select:focus, .employee-leave-form .field textarea:focus { outline: none; border-color: var(--mint-bar); box-shadow: 0 0 0 3px rgba(47,114,96,.08); }
+        .employee-leave-form-help { margin: 11px 0 0; color: var(--muted); font-size: 10px; }
+        .employee-leave-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 15px; }
+        .employee-leave-form-actions .primary, .employee-leave-form-actions .secondary { min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: 11px; }
+        .employee-leave-history-actions { display: flex; justify-content: flex-end; margin-top: 12px; }
+        .employee-continue-draft { min-height: 36px; border-radius: 999px; font-size: 11px; }
+        .employee-leave-success { margin: 16px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--mint); color: var(--forest); font-size: 12px; font-weight: 600; }
+        .employee-leave-history { display: grid; gap: 10px; margin-top: 18px; }
+        .employee-leave-history-item { padding: 16px; border: 1px solid var(--warm-border); border-radius: 13px; background: var(--surface); }
+        .employee-leave-history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+        .employee-leave-history-heading strong, .employee-leave-history-heading div > span { display: block; }
+        .employee-leave-history-heading strong { color: var(--ink); font-size: 13px; }
+        .employee-leave-history-heading div > span { margin-top: 4px; color: var(--muted); font-size: 11px; }
+        .employee-leave-history-item p { margin: 11px 0 6px; color: var(--warm-text-soft); font-size: 12px; line-height: 1.5; }
+        .employee-leave-history-item small { color: var(--muted); font-size: 10px; }
+        .employee-request-status { display: inline-flex; align-items: center; padding: 5px 9px; border-radius: 999px; background: var(--sand); color: var(--gold-text); font-size: 10px; font-weight: 700; white-space: nowrap; }
+        .employee-request-status.draft { background: #e8e4f2; color: #594b79; }
+        .employee-request-status.approved { background: var(--mint); color: var(--forest); }
+        .employee-request-status.rejected { background: var(--rose); color: var(--rust-dark); }
+        .employee-portal-empty { display: grid; min-height: 190px; place-content: center; justify-items: center; margin-top: 20px; padding: 24px; border: 1px dashed var(--warm-border); border-radius: 16px; background: #FBF8F3; text-align: center; }
+        .employee-portal-empty strong { color: var(--forest); font-size: 14px; }
+        .employee-portal-empty p { max-width: 430px; margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
+        .roster-workspace { display: grid; max-width: 1200px; gap: 18px; }
+        .roster-assignment-card > h2, .roster-list-heading h2 { margin: 0; color: var(--ink); font: 700 22px/1.2 var(--font-display); }
+        .roster-assignment-card > .account-description { margin: 7px 0 20px; }
+        .roster-form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+        .roster-form .employee-field input, .roster-form .employee-field select { height: 42px; border-radius: 10px; font-size: 12px; }
+        .roster-notes-field { grid-column: span 2; }
+        .roster-form .employee-form-actions { margin-top: 20px; padding-top: 18px; }
+        .roster-form .employee-save { width: auto; min-width: 136px; padding: 0 18px; }
+        .roster-status, .roster-error-summary { max-width: 1200px; margin: 0 0 16px; padding: 12px 15px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+        .roster-status { background: var(--mint); color: var(--forest); }
+        .roster-error-summary { background: var(--rose); color: var(--rust-dark); }
+        .roster-error-summary p { margin: 0; }
+        .roster-error-summary ul { margin: 7px 0 0; padding-left: 18px; font-weight: 500; }
+        .roster-list-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 15px; margin-bottom: 16px; }
+        .roster-list-heading .account-description { margin: 6px 0 0; }
+        .roster-count { flex: 0 0 auto; padding: 7px 11px; border-radius: 999px; background: var(--mint); color: var(--forest); font-size: 11px; font-weight: 700; }
+        .roster-table-wrap { overflow-x: auto; }
+        .roster-table { width: 100%; border-collapse: collapse; text-align: left; }
+        .roster-table th { padding: 11px 12px; border-bottom: 1px solid var(--warm-border); color: var(--muted); font-size: 10px; font-weight: 700; white-space: nowrap; }
+        .roster-table td { padding: 13px 12px; border-bottom: 1px solid var(--line); color: var(--warm-text); font-size: 11px; vertical-align: top; }
+        .roster-table tbody tr:last-child td { border-bottom: 0; }
+        .roster-table td strong, .roster-table td small { display: block; }
+        .roster-table td strong { color: var(--ink); }
+        .roster-table td small { margin-top: 4px; color: var(--muted); font-size: 9px; }
+        .roster-table td:last-child { min-width: 130px; }
+        .roster-edit summary { width: fit-content; color: var(--forest); font-weight: 700; cursor: pointer; }
+        .roster-edit-form { display: grid; min-width: 230px; gap: 9px; margin: 10px 0; padding: 12px; border: 1px solid var(--warm-border); border-radius: 12px; background: #FBF8F3; }
+        .roster-edit-form label { display: grid; gap: 4px; color: var(--muted); font-size: 10px; font-weight: 600; }
+        .roster-edit-form input, .roster-edit-form select { width: 100%; min-width: 0; height: 34px; padding: 0 8px; border: 1px solid var(--warm-border); border-radius: 7px; background: var(--surface); color: var(--warm-text); font: 11px var(--font-body); }
+        .roster-edit-hours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .roster-save-edit { min-height: 34px; border-radius: 8px; font-size: 10px; }
+        .roster-delete-form { margin-top: 7px; }
+        .roster-delete-button { padding: 0; border: 0; background: transparent; color: var(--rust-dark); font: 600 10px var(--font-body); cursor: pointer; }
+        .roster-calendar-card { max-width: none; padding: 22px; }
+        .roster-calendar-topbar { align-items: flex-end; }
+        .roster-calendar-assign { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; padding: 0 16px; border-radius: 999px; text-decoration: none; white-space: nowrap; }
+        .roster-calendar-tabs { display: flex; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+        .roster-calendar-tab { padding: 10px 16px; border-bottom: 3px solid var(--mint-bar); color: var(--forest); font-size: 11px; font-weight: 700; }
+        .roster-filter-toolbar { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(160px, .42fr) minmax(160px, .42fr) auto; align-items: end; gap: 10px; margin-bottom: 18px; padding: 11px; border: 1px solid var(--warm-border); border-radius: 16px; background: var(--surface); box-shadow: 0 6px 18px rgba(35,64,56,.035); }
+        .roster-filter-search { position: relative; display: block; min-width: 0; }
+        .roster-filter-search img { position: absolute; top: 13px; left: 14px; width: 16px; height: 16px; color: var(--muted); }
+        .roster-filter-search input { width: 100%; height: 42px; padding: 0 15px 0 40px; border: 1px solid var(--warm-border); border-radius: 12px; outline: none; background: var(--canvas); color: var(--ink); font: 12px var(--font-body); }
+        .roster-filter-field { display: grid; min-width: 0; gap: 5px; color: var(--warm-text); font-size: 11px; font-weight: 600; }
+        .roster-filter-field select { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--warm-border); border-radius: 12px; background: var(--canvas); color: var(--warm-text); font: 12px var(--font-body); }
+        .roster-filter-search input:focus, .roster-filter-field select:focus { border-color: var(--mint-bar); outline: none; box-shadow: 0 0 0 3px rgba(47,114,96,.08); background: var(--surface); }
+        .roster-filter-submit { height: 42px; padding: 0 17px; border: 0; border-radius: 12px; background: var(--green); color: #fff; font: 600 12px var(--font-body); cursor: pointer; }
+        .roster-calendar-toolbar { display: grid; grid-template-columns: auto minmax(160px, 1fr) auto; align-items: center; gap: 16px; margin-bottom: 18px; }
+        .roster-calendar-navigation, .roster-view-switcher { display: flex; align-items: center; gap: 7px; }
+        .roster-calendar-navigation a, .roster-view-switcher a { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; padding: 0 12px; border-radius: 9px; color: var(--warm-text); font-size: 11px; text-decoration: none; white-space: nowrap; }
+        .roster-calendar-navigation a:hover, .roster-view-switcher a:hover { background: var(--canvas); }
+        .roster-calendar-navigation .roster-today-link { margin-left: 4px; }
+        .roster-calendar-toolbar h2 { margin: 0; color: var(--ink); font: 700 20px/1.2 var(--font-display); text-align: center; }
+        .roster-view-switcher { justify-content: flex-end; padding: 4px; border-radius: 12px; background: var(--canvas); }
+        .roster-view-switcher a.is-active { background: var(--mint); color: var(--forest); font-weight: 700; }
+        .roster-calendar-summary { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; color: var(--muted); font-size: 10px; }
+        .roster-calendar-summary strong { color: var(--ink); }
+        .roster-month-calendar { overflow-x: auto; padding-bottom: 4px; }
+        .roster-month-weekdays, .roster-month-grid { display: grid; min-width: 1000px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+        .roster-month-weekdays { border: 1px solid var(--line); border-bottom: 0; background: #F1F6FA; }
+        .roster-month-weekdays span { padding: 11px 8px; color: var(--muted); font-size: 10px; font-weight: 700; text-align: center; }
+        .roster-month-day { min-height: 142px; padding: 8px; border: 1px solid var(--line); border-right: 0; border-bottom: 0; background: var(--surface); }
+        .roster-month-day:nth-child(7n) { border-right: 1px solid var(--line); }
+        .roster-month-day:nth-last-child(-n+7) { border-bottom: 1px solid var(--line); }
+        .roster-month-day.is-outside-month { background: var(--canvas); }
+        .roster-month-day.is-outside-month .roster-month-day-heading { color: #A7ACA9; }
+        .roster-month-day.is-today { box-shadow: inset 0 0 0 2px var(--mint-bar); }
+        .roster-month-day-heading { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 7px; color: var(--ink); font-size: 11px; font-weight: 700; }
+        .roster-month-day-heading small { color: var(--forest); font-size: 8px; }
+        .roster-month-day-shifts { display: grid; align-content: start; gap: 4px; }
+        .roster-month-shift { display: grid; gap: 3px; padding: 5px 7px; border-left: 3px solid var(--mint-bar); border-radius: 5px; background: var(--mint-soft); overflow: hidden; }
+        .roster-month-shift span { overflow: hidden; color: var(--forest); font-size: 9px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+        .roster-month-shift time { color: var(--warm-text-soft); font-size: 8px; white-space: nowrap; }
+        .roster-month-more { justify-self: center; color: var(--forest); font-size: 9px; font-weight: 700; text-decoration: none; }
+        .roster-month-more:hover { text-decoration: underline; }
+        .roster-weekly-scroll { overflow-x: auto; padding-bottom: 4px; }
+        .roster-weekly-table { width: 100%; min-width: 1200px; table-layout: fixed; border-collapse: separate; border-spacing: 0; text-align: left; }
+        .roster-weekly-table th, .roster-weekly-table td { min-width: 135px; padding: 11px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); vertical-align: top; }
+        .roster-weekly-table th:first-child { width: 220px; }
+        .roster-weekly-table thead th { background: #FBF8F3; color: var(--muted); font-size: 10px; font-weight: 600; }
+        .roster-weekly-table thead th span, .roster-weekly-table thead th strong { display: block; }
+        .roster-weekly-table thead th strong { margin-top: 4px; color: var(--ink); font-size: 11px; }
+        .roster-weekly-table thead th.is-today, .roster-weekly-table td.is-today { background: var(--mint-soft); }
+        .roster-weekly-table tbody th { color: var(--ink); font-size: 11px; text-align: left; }
+        .roster-weekly-table tbody th strong, .roster-weekly-table tbody th small { display: block; overflow-wrap: anywhere; }
+        .roster-weekly-table tbody th small { margin-top: 5px; color: var(--muted); font-size: 9px; font-weight: 400; }
+        .roster-weekly-table tr > *:last-child { border-right: 0; }
+        .roster-weekly-table tbody tr:last-child > * { border-bottom: 0; }
+        .roster-weekly-shifts { display: grid; gap: 7px; }
+        .roster-weekly-shift { padding: 8px; border-left: 3px solid var(--mint-bar); border-radius: 8px; background: var(--surface); box-shadow: 0 3px 9px rgba(35,64,56,.04); }
+        .roster-weekly-shift time, .roster-weekly-shift small { display: block; overflow-wrap: anywhere; }
+        .roster-weekly-shift time { color: var(--forest); font-size: 9px; font-weight: 700; }
+        .roster-weekly-shift small { margin-top: 5px; color: var(--muted); font-size: 8px; line-height: 1.4; }
+        .roster-weekly-empty { display: block; padding: 4px 0; color: var(--muted); font-size: 12px; text-align: center; }
+        .roster-weekly-no-employees { color: var(--muted); font-size: 12px; text-align: center; }
+        .roster-agenda-list { display: grid; gap: 12px; }
+        .roster-agenda-day { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+        .roster-agenda-day > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+        .roster-agenda-day h3 { margin: 0; color: var(--ink); font: 700 15px/1.3 var(--font-display); }
+        .roster-agenda-day > header span { color: var(--muted); font-size: 10px; }
+        .roster-agenda-empty { margin: 0; padding: 12px; border-radius: 8px; background: var(--canvas); color: var(--muted); font-size: 11px; }
+        .roster-agenda-table { width: 100%; border-collapse: collapse; text-align: left; }
+        .roster-agenda-table th { padding: 9px 10px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 10px; }
+        .roster-agenda-table td { padding: 10px; border-bottom: 1px solid var(--line); color: var(--warm-text); font-size: 11px; vertical-align: top; }
+        .roster-agenda-table tr:last-child td { border-bottom: 0; }
+        .roster-agenda-table td strong, .roster-agenda-table td small { display: block; }
+        .roster-agenda-table td strong { color: var(--ink); }
+        .roster-agenda-table td small { margin-top: 3px; color: var(--muted); font-size: 9px; }
+        .employee-roster-list { display: grid; gap: 10px; margin-top: 18px; }
+        .employee-roster-shift { padding: 17px 18px; border: 1px solid var(--warm-border); border-left: 4px solid var(--mint-bar); border-radius: 13px; background: var(--surface); }
+        .employee-roster-shift > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; }
+        .employee-roster-shift time { color: var(--warm-text-soft); font-size: 12px; font-weight: 600; }
+        .employee-roster-shift strong { color: var(--forest); font-size: 13px; }
+        .employee-roster-shift p { margin: 9px 0 0; color: var(--muted); font-size: 11px; }
+        @media (prefers-reduced-motion: reduce) {
+            .employee-leave-summary.is-animated .employee-leave-card { animation: none; }
+            .employee-leave-fill { transition: none; }
+            .employee-leave-dialog { animation: none; }
+            .employee-account-name-birthday:hover .employee-account-birthday-bubble,
+            .employee-account-name-birthday:focus .employee-account-birthday-bubble { animation: none; }
+        }
+        @media (max-width: 1100px) {
+            .roster-month-weekdays, .roster-month-grid { min-width: 860px; }
+            .roster-weekly-table { min-width: 1000px; }
+        }
+        @media (max-width: 900px) {
+            .employee-home-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .employee-calendar-panel { grid-column: 1 / -1; }
+            .roster-filter-toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+            .employee-table { min-width: 0; table-layout: auto; }
+            .employee-table th:nth-child(3), .employee-table td:nth-child(3) { display: none; }
+            .employee-table th:nth-child(1) { width: 40%; }
+            .employee-table th:nth-child(2) { width: 25%; }
+            .employee-table th:nth-child(4) { width: 15%; }
+            .employee-table th:nth-child(5) { width: 20%; }
+            .employee-table th, .employee-table td { padding-left: 9px; padding-right: 9px; }
+            .employee-table td:first-child { white-space: normal; }
+            .employee-table .person-cell strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .employee-table .icon-action { width: 32px; height: 32px; flex-basis: 32px; }
+            .roster-calendar-toolbar { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+            .roster-calendar-toolbar h2 { text-align: left; }
+            .roster-view-switcher { width: 100%; justify-content: space-between; }
+            .roster-view-switcher a { flex: 1; }
+            .roster-month-weekdays, .roster-month-grid { min-width: 700px; }
+            .roster-weekly-table { min-width: 860px; }
+            .roster-weekly-table th, .roster-weekly-table td { min-width: 95px; padding: 8px; }
+            .roster-weekly-table th:first-child { width: 190px; min-width: 190px; }
+            .roster-calendar-scroll-hint { display: block; margin: -4px 0 10px; color: var(--muted); font-size: 10px; }
+        }
+        @media (max-width: 760px) {
+            .employee-table { display: block; width: 100%; }
+            .employee-table thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+            .employee-table tbody { display: grid; }
+            .employee-table tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; padding: 12px; border-top: 1px solid var(--line); }
+            .employee-table tbody td { min-width: 0; padding: 0; border: 0; white-space: normal; font-size: 11px; }
+            .employee-table tbody td:first-child { grid-column: 1; grid-row: 1; }
+            .employee-table tbody td:nth-child(2) { grid-column: 1; grid-row: 2; }
+            .employee-table tbody td:nth-child(3) { display: block; grid-column: 1; grid-row: 3; }
+            .employee-table tbody td:nth-child(4) { grid-column: 1; grid-row: 4; }
+            .employee-table tbody td:nth-child(5) { grid-column: 2; grid-row: 1 / span 4; align-self: center; }
+            .employee-table tbody td[data-label]::before { content: attr(data-label) ": "; color: var(--muted); font-size: 10px; font-weight: 600; }
+            .employee-table tbody td:first-child::before { content: none; }
+            .employee-table .person-cell { align-items: flex-start; }
+            .employee-table .person-cell strong { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+            .employee-table .employee-actions { flex-direction: column; justify-content: center; gap: 6px; }
+            .employee-table .icon-action { width: 34px; height: 34px; flex-basis: 34px; }
+            .roster-calendar-scroll-hint { font-size: 9px; }
+        }
+        @media (max-width: 600px) {
+            .roster-form-grid { grid-template-columns: 1fr; }
+            .roster-notes-field { grid-column: auto; }
+            .roster-list-heading { align-items: flex-start; flex-direction: column; }
+            .roster-calendar-card { padding: 17px; }
+            .roster-calendar-topbar { align-items: flex-start; flex-direction: column; }
+            .roster-filter-toolbar { grid-template-columns: 1fr; }
+            .roster-calendar-toolbar { grid-template-columns: 1fr; gap: 10px; }
+            .roster-calendar-toolbar h2 { text-align: left; font-size: 17px; }
+            .roster-view-switcher { justify-content: space-between; }
+            .roster-view-switcher a { flex: 1; padding: 0 8px; }
+            .employee-portal-card { padding: 20px; }
+            .employee-account-summary { grid-template-columns: 58px minmax(0, 1fr); gap: 14px; }
+            .employee-account-avatar { width: 58px; height: 58px; font-size: 24px; }
+            .employee-account-identity h2 { font-size: 23px; }
+            .employee-account-identity p { font-size: 13px; }
+            .employee-email-status { grid-column: 2; justify-self: start; padding: 8px 12px; font-size: 11px; }
+            .employee-leave-summary { grid-template-columns: 1fr; }
+            .employee-home-panels { grid-template-columns: 1fr; }
+            .employee-home-panel { padding: 16px; }
+            .employee-leave-card { min-height: 155px; }
+            .employee-leave-request-heading { align-items: stretch; flex-direction: column; }
+            .employee-leave-form-grid { grid-template-columns: 1fr; }
+            .employee-leave-form .field.full { grid-column: auto; }
+            .employee-create-button { width: 100%; }
+            .employee-leave-dialog { width: calc(100vw - 24px); max-height: calc(100vh - 24px); border-radius: 16px; }
+            .employee-leave-dialog-header { padding: 20px 18px 0; }
+            .employee-leave-form { padding: 18px; }
+            .employee-leave-history-heading { align-items: flex-start; }
+            .employee-leave-form-actions > button { flex: 1 1 100%; }
         }

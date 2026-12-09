@@ -1,43 +1,77 @@
-# Group 5 - Human Resource Management System (HRMS)
+# PeopleSphere HRMS
 
-IT Elective 1 - Web Programming (PHP - Laravel Framework + MySQL)
+Group 5 project for IT Elective 1 - Web Programming (PHP, Laravel, and MySQL).
 
-Core modules: Employee Management, Attendance, Leave Requests, Departments, Payroll Records, Reports.
+## Current application scope
 
-## Group Members
-| Member | Role |
-|--------|------|
-| Member 1 | Project Manager / System Analyst / Documentation |
-| Member 2 | Laravel Backend Developer / Database Designer |
-| Member 3 | Frontend Developer / UI Designer |
-| Member 4 | Software Tester / Documentation |
+The Laravel application currently supports role-based sign-in, admin-created employee accounts, profile updates, leave-request drafts and submissions, admin leave review, and employee shift scheduling with a roster calendar that supports month, week, day, and list views. Holiday and coworker-birthday information is shown in the employee workspace.
 
-## Folder Guide
-- 01_PROJECT_PROPOSAL - Project_Proposal.pdf
-- 02_SYSTEM_DOCUMENTATION - technical documentation, system configuration guide, troubleshooting guide
-- 03_LARAVEL_SOURCE_CODE/laravel_project - the Laravel app (no vendor/ or node_modules/ in the ZIP)
-- 04_DATABASE - database_backup.sql, database_erd.png
-- 05_SOFTWARE_TESTING - test plan, manual test cases, bug report, Selenium + Pytest tests
-- 06_USER_MANUAL - User, Admin manual, Installation Guide
-- 07_SCREENSHOTS - Login, Dashboard, CRUD, Reports
-- 08_FINAL_PRESENTATION - Project_Presentation.pptx
+The dashboard also contains prototype sections for attendance, departments, payroll, and reports. Those sections are not backed by dedicated database tables or complete CRUD/report workflows yet. Department values are currently stored on the user record and selected from configuration. Treat these areas as incomplete when testing or presenting the system.
 
-## Setting up the Laravel project
-Run inside 03_LARAVEL_SOURCE_CODE (this fills the placeholder folders with the real Laravel skeleton):
+## Repository layout
+
+- `01_PROJECT_PROPOSAL/` - project proposal
+- `02_SYSTEM_DOCUMENTATION/` - technical, configuration, and troubleshooting documentation
+- `03_LARAVEL_SOURCE_CODE/laravel_project/` - Laravel application
+- `04_DATABASE/` - MySQL schema backup and ERD
+- `05_SOFTWARE_TESTING/` - test plan, cases, defect log, and automation
+- `06_USER_MANUAL/` - employee, admin, and installation guides
+- `07_SCREENSHOTS/` - application screenshots
+- `08_FINAL_PRESENTATION/` - presentation deck
+
+## Local setup
+
+Requirements: PHP 8.3+, Composer, and MySQL. The checked-in `.env.example` is configured for MySQL; keep database credentials in your local, ignored `.env` file.
+
+1. Create a MySQL database named `peoplesphere` (or update `DB_DATABASE` in `.env`).
+2. From the Laravel project directory:
+
+   ```bash
+   cd 03_LARAVEL_SOURCE_CODE/laravel_project
+   composer install
+   cp .env.example .env
+   php artisan key:generate
+   ```
+
+3. Set `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD` in `.env`.
+4. Run migrations and the development seeder:
+
+   ```bash
+   php artisan migrate --seed
+   php artisan storage:link
+   ```
+
+   The seeder creates a development admin account. Do not reuse its credentials in a public deployment; replace the demo seeding approach and credentials before production use.
+
+5. To create database accounts for the 32 sample employees, set `DEMO_EMPLOYEE_PASSWORD` in the local `.env` and run:
+
+   ```bash
+   php artisan db:seed --class=DemoEmployeeAccountsSeeder
+   ```
+
+   Their demo email addresses use surname-based `@gmail.com` names. Verify and replace those addresses before using real email features or deploying; the shared password is for local demonstration only.
+
+5. Start the app:
+
+   ```bash
+   php artisan serve --host=127.0.0.1 --port=8000
+   ```
+
+Then open `http://127.0.0.1:8000`.
+
+## Testing
+
+Run Laravel tests from `03_LARAVEL_SOURCE_CODE/laravel_project`:
 
 ```bash
-cd 03_LARAVEL_SOURCE_CODE
-composer create-project laravel/laravel laravel_project
-cd laravel_project
-composer require laravel/breeze --dev
-php artisan breeze:install blade
-php artisan migrate
+php artisan test
 ```
 
-Note: composer create-project needs an empty target folder, so delete the placeholder
-laravel_project/ folder first (or create into a temp folder and move the files in).
+Selenium tests are in `05_SOFTWARE_TESTING/selenium_tests`. They require a disposable test database, Chrome, ChromeDriver/Selenium Manager, and explicit admin/employee test credentials. See that directory's README before enabling browser tests; do not point mutation tests at production data.
 
-## Submission reminders
-- Exclude vendor/ and node_modules/ from the ZIP.
-- Never include real passwords or secrets in .env (submit .env.example).
-- App must be published online on free hosting.
+## Submission safety
+
+- Do not include `.env`, passwords, or other secrets in the submission archive.
+- Exclude `vendor/`, `node_modules/`, and `.pytest_cache/`; install dependencies from the manifests.
+- Replace the group-member, school, instructor, and submission-date placeholders in the proposal and presentation.
+- The project guidelines also require a free-hosted deployment URL; add the verified URL after deployment.

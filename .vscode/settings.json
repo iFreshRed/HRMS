@@ -1,0 +1,4 @@
+{
+    "php.version": "8.3",
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python"
+}

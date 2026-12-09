@@ -4,11 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>PeopleSphere - {{ request()->routeIs('login') ? 'Sign in' : (request()->routeIs('register') ? 'Create account' : 'Account') }}</title>
+    <title>PeopleSphere - {{ request()->routeIs('login') ? 'Sign in' : 'Account' }}</title>
     <link rel="stylesheet" href="{{ asset('css/peoplesphere.css') }}">
 </head>
 <body>
-    @if (request()->routeIs('login') || request()->routeIs('register'))
+    @if (request()->routeIs('login'))
         <main class="login-layout">
             <section class="login-brand-panel">
                 <a class="login-brand-logo" href="{{ route('home') }}">
@@ -26,8 +26,8 @@
                     <span class="palette-rust"></span>
                 </div>
             </section>
-            <section class="login-form-panel" aria-label="{{ request()->routeIs('login') ? 'Sign in' : 'Create account' }}">
-                <div class="login-card{{ request()->routeIs('register') ? ' register-card' : '' }}">
+            <section class="login-form-panel" aria-label="Sign in">
+                <div class="login-card">
                     {{ $slot }}
                 </div>
             </section>
@@ -42,9 +42,6 @@
                 {{ $slot }}
             </section>
         </main>
-    @endif
-    @if (request()->routeIs('register'))
-        <script src="{{ asset('js/register-preview.js') }}" defer></script>
     @endif
 </body>
 </html>
