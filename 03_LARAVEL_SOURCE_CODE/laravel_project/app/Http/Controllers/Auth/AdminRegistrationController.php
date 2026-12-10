@@ -19,10 +19,14 @@ class AdminRegistrationController extends Controller
         $this->authorizeRegistration($request);
 
         $adminExists = $this->adminExists();
+        if ($adminExists && ! $request->user()) {
+            return redirect()
+                ->guest(route('login', absolute: false))
+                ->with('status', 'Sign in as an admin to continue registering another admin account.');
+        }
 
         return view('auth.register', [
             'adminExists' => $adminExists,
-            'canRegister' => ! $adminExists || $request->user()?->role === 'admin',
         ]);
     }
 
@@ -38,7 +42,7 @@ class AdminRegistrationController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', Rules\Password::min(12)],
+            'password' => ['required', 'confirmed', Rules\Password::min(4)],
         ]);
 
         $newAdmin = DB::transaction(function () use ($validated, $request, $adminExists): ?User {
@@ -84,7 +88,7 @@ class AdminRegistrationController extends Controller
     private function requireAdminSignIn(): RedirectResponse
     {
         return redirect()
-            ->route('login')
-            ->with('status', 'Sign in as an admin to register another admin account.');
+            ->guest(route('login', absolute: false))
+            ->with('status', 'Sign in as an admin to continue registering another admin account.');
     }
 }

@@ -16,7 +16,8 @@ class FirstAdminRegistrationTest extends TestCase
             ->assertOk()
             ->assertSee('Register an admin account')
             ->assertSee('Create the first administrator account to manage PeopleSphere.')
-            ->assertSee('At least 12 characters')
+            ->assertSee('At least 4 characters')
+            ->assertSee('minlength="4"', false)
             ->assertDontSee('name="admin_email"', false)
             ->assertDontSee('name="admin_password"', false)
             ->assertDontSee('name="role"', false);
@@ -54,17 +55,16 @@ class FirstAdminRegistrationTest extends TestCase
         $this->get('/register')->assertOk();
     }
 
-    public function test_guest_sees_registration_page_but_must_sign_in_before_registering_an_additional_admin(): void
+    public function test_guest_is_returned_to_admin_registration_after_signing_in(): void
     {
-        User::factory()->create(['role' => 'admin']);
+        $admin = User::factory()->create([
+            'role' => 'admin',
+            'email' => 'existing-admin@example.com',
+        ]);
 
         $this->get('/register')
-            ->assertOk()
-            ->assertSee('Sign in as an existing admin to register another admin account.')
-            ->assertSee('name="email"', false)
-            ->assertDontSee('name="admin_email"', false)
-            ->assertDontSee('name="admin_password"', false)
-            ->assertSee('disabled', false);
+            ->assertRedirect(route('login', absolute: false))
+            ->assertSessionHas('url.intended', route('register'));
 
         $this->from('/register')->post('/register', [
             'name' => 'Second Administrator',
@@ -74,6 +74,18 @@ class FirstAdminRegistrationTest extends TestCase
         ])->assertRedirect(route('login', absolute: false));
 
         $this->assertDatabaseMissing('users', ['email' => 'second-admin@example.com']);
+
+        $this->post('/login', [
+            'email' => $admin->email,
+            'password' => 'password',
+        ])->assertRedirect(route('register', absolute: false));
+
+        $this->get('/register')
+            ->assertOk()
+            ->assertSee('Create another administrator account for PeopleSphere.')
+            ->assertSee('name="email"', false)
+            ->assertSee('name="password"', false)
+            ->assertDontSee('disabled', false);
     }
 
     public function test_signed_in_admin_can_register_an_additional_admin_without_reentering_credentials(): void
@@ -99,5 +111,30 @@ class FirstAdminRegistrationTest extends TestCase
             'role' => 'admin',
         ]);
         $this->assertAuthenticatedAs($admin);
+    }
+
+    public function test_admin_password_must_be_at_least_four_characters(): void
+    {
+        $this->from('/register')->post('/register', [
+            'name' => 'Short Password Administrator',
+            'email' => 'short-password-admin@example.com',
+            'password' => 'abc',
+            'password_confirmation' => 'abc',
+        ])->assertRedirect('/register')
+            ->assertSessionHasErrors('password');
+
+        $this->assertDatabaseMissing('users', ['email' => 'short-password-admin@example.com']);
+
+        $this->post('/register', [
+            'name' => 'Four Character Administrator',
+            'email' => 'four-character-admin@example.com',
+            'password' => 'abcd',
+            'password_confirmation' => 'abcd',
+        ])->assertRedirect(route('dashboard', absolute: false));
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'four-character-admin@example.com',
+            'role' => 'admin',
+        ]);
     }
 }
