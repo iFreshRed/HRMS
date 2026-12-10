@@ -14,6 +14,7 @@
             'attendanceStore' => route('admin.attendance.store', absolute: false),
             'attendanceUpdate' => route('admin.attendance.update', ['attendanceRecord' => '__RECORD_ID__'], absolute: false),
             'attendanceDelete' => route('admin.attendance.destroy', ['attendanceRecord' => '__RECORD_ID__'], absolute: false),
+            'employeeSecondaryEmailUpdate' => route('admin.employees.secondary-email.update', ['employee' => '__EMPLOYEE_ID__'], absolute: false),
             'departmentStore' => route('admin.departments.store', absolute: false),
             'departmentUpdate' => route('admin.departments.update', ['department' => '__DEPARTMENT_ID__'], absolute: false),
             'departmentDelete' => route('admin.departments.destroy', ['department' => '__DEPARTMENT_ID__'], absolute: false),
@@ -158,6 +159,9 @@
             <button class="close-modal" type="button" aria-label="Close employee profile">&times;</button>
         </div>
         <div class="employee-profile-grid" id="employeeProfileFields"></div>
+        <div class="employee-profile-actions">
+            <button class="secondary" type="button" data-action="edit-secondary-email">Set/update secondary Gmail</button>
+        </div>
     </div>
 </div>
 

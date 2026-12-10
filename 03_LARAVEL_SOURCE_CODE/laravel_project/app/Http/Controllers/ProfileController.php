@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\SecondaryEmailVerificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\View\View;
 
@@ -24,13 +26,19 @@ class ProfileController extends Controller
     /**
      * Update the user's profile information.
      */
-    public function update(ProfileUpdateRequest $request): RedirectResponse
-    {
+    public function update(
+        ProfileUpdateRequest $request,
+        SecondaryEmailVerificationService $verification,
+    ): RedirectResponse {
         $validated = $request->validated();
         $profilePhoto = $validated['profile_photo'] ?? null;
         unset($validated['profile_photo']);
 
         $user = $request->user();
+        $secondaryEmailChanged = $user->role === 'employee'
+            && array_key_exists('secondary_email', $validated)
+            && $user->secondary_email !== $validated['secondary_email'];
+
         if ($user->role === 'employee') {
             $employeeDetails = array_intersect_key($validated, array_flip([
                 'first_name',
@@ -60,6 +68,9 @@ class ProfileController extends Controller
         if ($user->isDirty('email')) {
             $user->email_verified_at = null;
         }
+        if ($secondaryEmailChanged) {
+            $user->secondary_email_verified_at = null;
+        }
 
         if ($profilePhoto) {
             $photoPath = $profilePhoto->storeAs(
@@ -68,7 +79,7 @@ class ProfileController extends Controller
                 'public',
             );
 
-            if (!$photoPath) {
+            if (! $photoPath) {
                 return Redirect::route('profile.edit')
                     ->withErrors(['profile_photo' => 'The profile picture could not be saved.'])
                     ->withInput();
@@ -77,9 +88,40 @@ class ProfileController extends Controller
             $user->profile_photo_path = $photoPath;
         }
 
+        if ($secondaryEmailChanged) {
+            DB::table('password_reset_tokens')->where('email', $user->email)->delete();
+        }
+
         $user->save();
 
+        if ($secondaryEmailChanged && $user->secondary_email) {
+            $verification->send($user);
+
+            return Redirect::route('profile.edit')->with('status', 'secondary-email-verification-sent');
+        }
+
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
+    }
+
+    public function resendSecondaryEmailVerification(
+        Request $request,
+        SecondaryEmailVerificationService $verification,
+    ): RedirectResponse {
+        abort_unless($request->user()->role === 'employee', 403);
+
+        $user = $request->user();
+        if (! $user->secondary_email) {
+            return Redirect::route('profile.edit')
+                ->withErrors(['secondary_email' => 'Add a secondary email address first.']);
+        }
+
+        if ($user->secondary_email_verified_at) {
+            return Redirect::route('profile.edit')->with('status', 'secondary-email-already-verified');
+        }
+
+        $verification->send($user);
+
+        return Redirect::route('profile.edit')->with('status', 'secondary-email-verification-sent');
     }
 
     /**

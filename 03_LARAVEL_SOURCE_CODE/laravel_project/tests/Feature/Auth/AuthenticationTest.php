@@ -18,8 +18,8 @@ class AuthenticationTest extends TestCase
             ->assertSee('A calm home for')
             ->assertSee('Sign in to continue to your dashboard.')
             ->assertSee('Register admin')
-        ->assertSee('Need an account?')
-        ->assertSee('Contact administrator')
+            ->assertSee('Need an account?')
+            ->assertSee('Contact administrator')
             ->assertSee('href="'.route('register').'"', false)
             ->assertDontSee('Create an account')
             ->assertSee('placeholder="you@gmail.com"', false);
@@ -46,6 +46,39 @@ class AuthenticationTest extends TestCase
 
         $this->assertAuthenticated();
         $response->assertRedirect(route('dashboard', absolute: false));
+    }
+
+    public function test_users_can_authenticate_using_their_secondary_email(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'employee',
+            'secondary_email' => 'employee@gmail.com',
+            'secondary_email_verified_at' => now(),
+        ]);
+
+        $response = $this->post('/login', [
+            'email' => 'EMPLOYEE@GMAIL.COM',
+            'password' => 'password',
+        ]);
+
+        $this->assertAuthenticatedAs($user);
+        $response->assertRedirect(route('employee.workspace', absolute: false));
+    }
+
+    public function test_unverified_secondary_email_cannot_be_used_to_sign_in(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'employee',
+            'secondary_email' => 'employee@gmail.com',
+            'secondary_email_verified_at' => null,
+        ]);
+
+        $this->post('/login', [
+            'email' => 'employee@gmail.com',
+            'password' => 'password',
+        ])->assertSessionHasErrors('email');
+
+        $this->assertGuest();
     }
 
     public function test_users_can_not_authenticate_with_invalid_password(): void

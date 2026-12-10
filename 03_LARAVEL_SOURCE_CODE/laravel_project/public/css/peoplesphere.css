@@ -299,6 +299,8 @@
         .employee-profile-field { display: grid; gap: 8px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); }
         .employee-profile-field span { color: var(--muted); font-size: 11px; }
         .employee-profile-field strong { color: var(--ink); font-size: 14px; overflow-wrap: anywhere; }
+        .employee-profile-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+        .employee-profile-actions button { min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 12px; }
         .modal.report-preview-modal { width: min(900px, calc(100vw - 32px)); }
         .report-preview-modal .modal-header { align-items: flex-start; }
         .report-preview-summary { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
@@ -617,6 +619,9 @@
         .account-card h2 { margin: 0 0 6px; font: 700 19px var(--font-display); color: var(--ink); }
         .account-description { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
         .account-form { display: grid; gap: 14px; margin-top: 20px; }
+        .account-provider-label { display: inline-flex; align-items: center; gap: 7px; }
+        .account-provider-label img { width: 18px; height: 18px; object-fit: contain; }
+        .secondary-email-field { border-top: 1px solid var(--line); padding-top: 12px; }
         .account-photo-controls { display: grid; justify-items: start; gap: 7px; }
         .profile-photo-button { display: inline-flex; align-items: center; }
         .account-photo-help { margin: 0; color: var(--muted); font-size: 12px; }
@@ -670,6 +675,12 @@
         .login-card .auth-forgot { color: var(--green); font-size: 11px; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
         .login-card .login-submit { width: 100%; height: 45px; border: 0; border-radius: 999px; background: var(--green); color: var(--white); font-size: 13px; font-weight: 700; cursor: pointer; transition: background .18s ease, transform .18s ease; }
         .login-card .login-submit:hover { background: var(--forest); transform: translateY(-1px); }
+        .google-signin-divider { display: flex; align-items: center; gap: 12px; margin: 18px 0 12px; color: var(--muted); font-size: 11px; }
+        .google-signin-divider::before, .google-signin-divider::after { height: 1px; flex: 1; background: var(--warm-border); content: ""; }
+        .google-signin-button { display: flex; min-height: 44px; align-items: center; justify-content: center; gap: 10px; border: 1px solid var(--warm-border); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 600; text-decoration: none; transition: background .18s ease, border-color .18s ease; }
+        .google-signin-button:hover { border-color: var(--mint-bar); background: #FAF9F6; }
+        .google-signin-button img { width: 18px; height: 18px; }
+        .google-signin-error { margin: 0 0 10px; color: var(--rust-dark); font-size: 11px; line-height: 1.5; text-align: center; }
         .login-account-contact { display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 16px; color: var(--muted); font-size: 11px; }
         .login-account-contact button { padding: 0; border: 0; background: transparent; color: var(--green); font: 600 11px var(--font-body); text-decoration: underline; text-underline-offset: 2px; }
         .login-register, .auth-switch { margin: 18px 0 0; color: var(--muted); font-size: 11px; text-align: center; white-space: nowrap; }

@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Notifications\VerifySecondaryEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -96,6 +98,58 @@ class ProfileTest extends TestCase
         $this->assertSame('Prefer not to say', $user->gender);
         $this->assertSame('CCS', $user->department);
         $this->assertSame('52000.00', $user->salary_rate);
+    }
+
+    public function test_employee_can_add_a_secondary_sign_in_email_from_their_profile(): void
+    {
+        Notification::fake();
+
+        $user = User::factory()->create([
+            'role' => 'employee',
+            'first_name' => 'Taylor',
+            'last_name' => 'Employee',
+            'secondary_email' => null,
+        ]);
+
+        $this->actingAs($user)
+            ->get('/profile')
+            ->assertOk()
+            ->assertSee('Secondary sign-in Gmail');
+
+        $this->patch('/profile', [
+            'first_name' => 'Taylor',
+            'middle_name' => '',
+            'last_name' => 'Employee',
+            'email' => $user->email,
+            'secondary_email' => 'taylor.employee@gmail.com',
+        ])->assertRedirect('/profile')
+            ->assertSessionHas('status', 'secondary-email-verification-sent');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'secondary_email' => 'taylor.employee@gmail.com',
+            'secondary_email_verified_at' => null,
+        ]);
+
+        $verification = null;
+        Notification::assertSentOnDemand(
+            VerifySecondaryEmail::class,
+            function ($sent, array $channels, $notifiable) use (&$verification): bool {
+                $verification = $sent;
+
+                return $channels === ['mail']
+                    && $notifiable->routes['mail'] === 'taylor.employee@gmail.com';
+            },
+        );
+        $this->assertNotNull($verification);
+
+        $this->post(route('profile.secondary-email.verification.send', absolute: false))
+            ->assertRedirect('/profile')
+            ->assertSessionHas('status', 'secondary-email-verification-sent');
+        Notification::assertSentOnDemandTimes(VerifySecondaryEmail::class, 2);
+
+        $this->get($verification->verificationUrl)->assertRedirect(route('login'));
+        $this->assertNotNull($user->fresh()->secondary_email_verified_at);
     }
 
     public function test_profile_birthday_cannot_be_in_the_future(): void

@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
-use App\Models\Position;
 use App\Models\PayrollGroup;
+use App\Models\Position;
+use App\Models\User;
+use App\Notifications\VerifySecondaryEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class AdminEmployeeAccountTest extends TestCase
@@ -34,8 +36,7 @@ class AdminEmployeeAccountTest extends TestCase
             ->assertSee('window.peopleSphereStaffAccounts =', false)
             ->assertSee('Staff Account Holder')
             ->assertSee('staff.account@example.com')
-            ->assertViewHas('staffAccounts', static fn ($accounts): bool =>
-                $accounts->contains(static fn (User $staff): bool => $staff->email === 'staff.account@example.com')
+            ->assertViewHas('staffAccounts', static fn ($accounts): bool => $accounts->contains(static fn (User $staff): bool => $staff->email === 'staff.account@example.com')
             );
     }
 
@@ -119,6 +120,92 @@ class AdminEmployeeAccountTest extends TestCase
             ->assertSee('data-section="roster"', false)
             ->assertSee('data-section="documents"', false)
             ->assertSee('data-section="leave-request"', false);
+
+    }
+
+    public function test_admin_can_add_a_secondary_sign_in_email_to_an_existing_employee(): void
+    {
+        Notification::fake();
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $employee = User::factory()->create([
+            'role' => 'employee',
+            'email' => 'primary@example.com',
+            'secondary_email' => null,
+        ]);
+
+        $this->actingAs($admin)
+            ->patchJson(route('admin.employees.secondary-email.update', $employee, absolute: false), [
+                'secondary_email' => 'employee@gmail.com',
+            ])
+            ->assertOk()
+            ->assertJson([
+                'secondary_email' => 'employee@gmail.com',
+                'secondary_email_verified' => false,
+            ]);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $employee->id,
+            'secondary_email' => 'employee@gmail.com',
+            'secondary_email_verified_at' => null,
+        ]);
+        $this->get(route('dashboard', absolute: false))
+            ->assertOk()
+            ->assertSee('employee@gmail.com')
+            ->assertSee('Set/update secondary Gmail');
+
+        $verification = null;
+        Notification::assertSentOnDemand(
+            VerifySecondaryEmail::class,
+            function ($sent, array $channels, $notifiable) use (&$verification): bool {
+                $verification = $sent;
+
+                return $channels === ['mail']
+                    && $notifiable->routes['mail'] === 'employee@gmail.com';
+            },
+        );
+        $this->assertNotNull($verification);
+        $this->get($verification->verificationUrl)
+            ->assertRedirect(route('login'));
+        $this->assertNotNull($employee->fresh()->secondary_email_verified_at);
+
+        $this->post(route('logout', absolute: false));
+        $this->post(route('login', absolute: false), [
+            'email' => 'employee@gmail.com',
+            'password' => 'password',
+        ])->assertRedirect(route('employee.workspace', absolute: false));
+        $this->assertAuthenticatedAs($employee);
+    }
+
+    public function test_secondary_sign_in_emails_must_be_unique_and_can_only_be_changed_by_admins(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $employee = User::factory()->create(['role' => 'employee']);
+        $otherEmployee = User::factory()->create([
+            'role' => 'employee',
+            'email' => 'other@example.com',
+            'secondary_email' => 'other@gmail.com',
+        ]);
+
+        $this->actingAs($admin)
+            ->patchJson(route('admin.employees.secondary-email.update', $employee, absolute: false), [
+                'secondary_email' => $otherEmployee->email,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('secondary_email');
+
+        Notification::fake();
+
+        $this->actingAs($employee)
+            ->patchJson(route('admin.employees.secondary-email.update', $employee, absolute: false), [
+                'secondary_email' => 'employee@gmail.com',
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $employee->id,
+            'secondary_email' => null,
+        ]);
     }
 
     public function test_admin_can_permanently_delete_an_employee_account_and_its_related_data(): void

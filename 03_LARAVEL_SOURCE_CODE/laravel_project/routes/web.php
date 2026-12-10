@@ -221,6 +221,8 @@ Route::middleware('auth')->group(function () {
         ->name('admin.employees.create');
     Route::post('/admin/employees', [AdminEmployeeController::class, 'store'])
         ->name('admin.employees.store');
+    Route::patch('/admin/employees/{employee}/secondary-email', [AdminEmployeeController::class, 'updateSecondaryEmail'])
+        ->name('admin.employees.secondary-email.update');
     Route::delete('/admin/employees/{employee}', [AdminEmployeeController::class, 'destroy'])
         ->name('admin.employees.destroy');
     Route::post('/admin/attendance', [AdminAttendanceController::class, 'store'])
@@ -267,6 +269,8 @@ Route::middleware('auth')->group(function () {
         ->name('admin.leave-requests.update');
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::post('/profile/secondary-email/verification', [ProfileController::class, 'resendSecondaryEmailVerification'])
+        ->name('profile.secondary-email.verification.send');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 

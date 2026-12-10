@@ -42,6 +42,17 @@
         <button class="primary login-submit" type="submit">Sign in</button>
     </form>
 
+    <div class="google-signin-divider"><span>or</span></div>
+
+    @error('google')
+        <p class="google-signin-error" role="alert">{{ $message }}</p>
+    @enderror
+
+    <a class="google-signin-button" href="{{ route('google.redirect') }}">
+        <img src="{{ asset('assets/icons/google.svg') }}" alt="" aria-hidden="true">
+        <span>Sign in with Google</span>
+    </a>
+
     <div class="login-account-contact">
         <span>Need an account?</span>
         <button type="button">Contact administrator</button>

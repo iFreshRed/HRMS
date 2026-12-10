@@ -53,6 +53,10 @@
 
                     @if (session('status') === 'profile-updated')
                         <p class="account-alert" role="status">Profile information saved.</p>
+                    @elseif (session('status') === 'secondary-email-verification-sent')
+                        <p class="account-alert" role="status">A verification link was sent to your secondary email.</p>
+                    @elseif (session('status') === 'secondary-email-already-verified')
+                        <p class="account-alert" role="status">Your secondary email is already verified.</p>
                     @endif
 
                     <form class="account-form" method="POST" action="{{ route('profile.update') }}" enctype="multipart/form-data">
@@ -113,12 +117,32 @@
                         @endif
 
                         <div class="field">
-                            <label for="email">Email address</label>
+                            <label class="account-provider-label" for="email">
+                                <img src="{{ asset('assets/peoplesphere-mark.svg') }}" alt="" aria-hidden="true">
+                                <span>PeopleSphere email address</span>
+                            </label>
                             <input id="email" name="email" type="email" value="{{ old('email', $user->email) }}" maxlength="255" autocomplete="email" required>
                             @error('email')
                                 <p class="field-error">{{ $message }}</p>
                             @enderror
                         </div>
+
+                        @if ($isEmployee)
+                            <div class="field secondary-email-field">
+                                <label class="account-provider-label" for="secondary_email">
+                                    <img src="{{ asset('assets/icons/gmail.svg') }}" alt="" aria-hidden="true">
+                                    <span>Secondary sign-in Gmail</span>
+                                </label>
+                                <input id="secondary_email" name="secondary_email" type="email" value="{{ old('secondary_email', $user->secondary_email) }}" maxlength="255" autocomplete="email" placeholder="name@gmail.com">
+                                <small class="account-photo-help">Use this address as an alternate sign-in and password-reset address. You’ll need to verify it first.</small>
+                                @if ($user->secondary_email)
+                                    <small class="account-photo-help">{{ $user->secondary_email_verified_at ? 'Secondary email verified.' : 'Secondary email not verified yet.' }}</small>
+                                @endif
+                                @error('secondary_email')
+                                    <p class="field-error">{{ $message }}</p>
+                                @enderror
+                            </div>
+                        @endif
 
                         <div class="field">
                             <label for="date_of_birth">Date of birth</label>
@@ -133,6 +157,13 @@
                             <button class="primary" type="submit">Save profile</button>
                         </div>
                     </form>
+
+                    @if ($isEmployee && $user->secondary_email && ! $user->secondary_email_verified_at)
+                        <form class="account-actions" method="POST" action="{{ route('profile.secondary-email.verification.send') }}">
+                            @csrf
+                            <button class="secondary" type="submit">Resend verification email</button>
+                        </form>
+                    @endif
                 </section>
 
                 <section class="account-card">

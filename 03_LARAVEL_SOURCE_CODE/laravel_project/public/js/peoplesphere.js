@@ -112,6 +112,8 @@ employeeRows.splice(0, employeeRows.length, ...(window.peopleSphereEmployeeAccou
     department: account.department || 'Unassigned',
     role: account.position || account.job_title || 'Team member',
     email: account.email,
+    secondaryEmail: account.secondary_email || '',
+    secondaryEmailVerified: Boolean(account.secondary_email_verified),
     hireDate: account.hire_date || '',
     status: account.employment_status || 'Active',
     photo: account.photo || '',
@@ -1245,6 +1247,9 @@ function showEmployeeProfile(employee) {
         ['Department', employee.department],
         ['Position', employee.role || 'Team member'],
         ['Email', employee.email || 'Not provided'],
+        ['Secondary sign-in email', employee.secondaryEmail
+            ? `${employee.secondaryEmail}${employee.secondaryEmailVerified ? '' : ' (verification pending)'}`
+            : 'Not set'],
         ['Payroll group', employee.payrollGroup || 'Not assigned'],
         ['Monthly salary rate', employee.salaryRate ? `PHP ${Number(employee.salaryRate).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : 'Not recorded'],
         ['Contact number', employee.contactNumber || 'Not provided'],
@@ -1253,8 +1258,54 @@ function showEmployeeProfile(employee) {
         ['Status', employee.status],
         ['Hire date', employee.hireDate ? formatDateFieldValue(employee.hireDate) : 'Not provided']
     ].map(([label, value]) => `<div class="employee-profile-field"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('');
+    const secondaryEmailButton = employeeProfileModal.querySelector('[data-action="edit-secondary-email"]');
+    secondaryEmailButton.disabled = !employee.accountId;
+    secondaryEmailButton.title = employee.accountId ? '' : 'Save this employee account before adding a secondary email.';
+    secondaryEmailButton.dataset.employeeId = employee.accountId || '';
     openModal(employeeProfileModal);
 }
+
+function openEmployeeSecondaryEmailDialog(employee) {
+    if (!employee.accountId) return;
+
+    openAdminDialog(`
+        <div class="modal-header">
+            <div><h2>Secondary sign-in email</h2><p class="department-dialog-subtitle">Set a Gmail address. A confirmation link will be sent before it can be used to sign in or reset a password.</p></div>
+            <button class="close-modal" type="button" aria-label="Close dialog" data-close-admin-dialog>&times;</button>
+        </div>
+        <form class="modal-form" data-admin-data-form>
+            <div class="field full">
+                <label for="secondaryEmployeeEmail">Gmail address</label>
+                <input id="secondaryEmployeeEmail" name="secondary_email" type="email" value="${escapeHtml(employee.secondaryEmail || '')}" placeholder="name@gmail.com" maxlength="255">
+                <small>Leave blank to remove this alternate sign-in address.</small>
+            </div>
+            <div class="modal-actions"><button class="secondary" type="button" data-close-admin-dialog>Cancel</button><button class="primary" type="submit">Save email</button></div>
+        </form>
+    `, async formData => {
+        const secondaryEmail = String(formData.get('secondary_email') || '').trim();
+        const result = await sendAdminRequest(
+            endpointUrl('employeeSecondaryEmailUpdate', employee.accountId, '__EMPLOYEE_ID__'),
+            'PATCH',
+            { secondary_email: secondaryEmail || null },
+        );
+        employee.secondaryEmail = result.secondary_email || '';
+        employee.secondaryEmailVerified = Boolean(result.secondary_email_verified);
+        showEmployeeProfile(employee);
+        showToast(employee.secondaryEmail && !employee.secondaryEmailVerified
+            ? 'Verification email sent to the secondary address.'
+            : employee.secondaryEmail
+                ? 'Secondary sign-in email updated.'
+                : 'Secondary sign-in email removed.');
+    });
+}
+
+employeeProfileModal.addEventListener('click', event => {
+    const button = event.target.closest('[data-action="edit-secondary-email"]');
+    if (!button) return;
+
+    const employee = employeeRows.find(item => String(item.accountId) === button.dataset.employeeId);
+    if (employee) openEmployeeSecondaryEmailDialog(employee);
+});
 
 function showLeaveRequestDetails(request) {
     document.getElementById('leaveDetailEmployee').textContent = `${request.name} · ${request.department}`;

@@ -7,13 +7,13 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role', 'employee_number', 'department', 'date_of_birth', 'job_title', 'employment_status', 'hire_date', 'first_name', 'middle_name', 'last_name', 'contact_number', 'address', 'gender', 'position_id', 'salary_rate', 'salary_rate_basis', 'payroll_group_id'])]
+#[Fillable(['name', 'email', 'secondary_email', 'password', 'role', 'employee_number', 'department', 'date_of_birth', 'job_title', 'employment_status', 'hire_date', 'first_name', 'middle_name', 'last_name', 'contact_number', 'address', 'gender', 'position_id', 'salary_rate', 'salary_rate_basis', 'payroll_group_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -64,6 +64,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'secondary_email_verified_at' => 'datetime',
             'date_of_birth' => 'date',
             'hire_date' => 'date',
             'salary_rate' => 'decimal:2',

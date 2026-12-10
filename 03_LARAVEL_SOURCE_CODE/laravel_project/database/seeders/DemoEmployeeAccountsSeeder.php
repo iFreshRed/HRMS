@@ -64,7 +64,10 @@ class DemoEmployeeAccountsSeeder extends Seeder
                     continue;
                 }
 
-                if (User::query()->where('email', $email)->exists()) {
+                if (User::query()
+                    ->where('email', $email)
+                    ->orWhere('secondary_email', $email)
+                    ->exists()) {
                     throw new RuntimeException("Email {$email} is already in use; no employee account was created for {$employeeNumber}.");
                 }
 

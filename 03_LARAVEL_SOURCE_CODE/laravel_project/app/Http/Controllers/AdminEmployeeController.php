@@ -6,6 +6,7 @@ use App\Models\Department;
 use App\Models\PayrollGroup;
 use App\Models\Position;
 use App\Models\User;
+use App\Services\SecondaryEmailVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,7 +41,7 @@ class AdminEmployeeController extends Controller
             'middleName' => ['nullable', 'string', 'max:120'],
             'lastName' => ['required', 'string', 'max:120'],
             'employeeNo' => ['required', 'string', 'alpha_dash', 'max:32', 'unique:users,employee_number'],
-            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
+            'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email', 'unique:users,secondary_email'],
             'department' => ['required', 'string', Rule::exists('departments', 'name')->where('status', 'Active')],
             'contact_number' => ['nullable', 'string', 'max:40'],
             'address' => ['nullable', 'string', 'max:2000'],
@@ -84,6 +85,48 @@ class AdminEmployeeController extends Controller
         return redirect()
             ->route('dashboard')
             ->with('status', 'Employee account created. Share the temporary password with the employee.');
+    }
+
+    public function updateSecondaryEmail(
+        Request $request,
+        User $employee,
+        SecondaryEmailVerificationService $verification,
+    ): JsonResponse {
+        abort_unless($request->user()->role === 'admin', 403);
+        abort_unless($employee->role === 'employee', 404);
+
+        $validated = $request->validate([
+            'secondary_email' => [
+                'nullable',
+                'string',
+                'lowercase',
+                'email',
+                'max:255',
+                Rule::notIn([$employee->email]),
+                Rule::unique('users', 'email')->ignore($employee->id),
+                Rule::unique('users', 'secondary_email')->ignore($employee->id),
+            ],
+        ]);
+
+        $secondaryEmailChanged = $employee->secondary_email !== ($validated['secondary_email'] ?? null);
+
+        if ($secondaryEmailChanged) {
+            DB::transaction(function () use ($employee, $validated): void {
+                $employee->secondary_email = $validated['secondary_email'] ?? null;
+                $employee->secondary_email_verified_at = null;
+                $employee->save();
+                DB::table('password_reset_tokens')->where('email', $employee->email)->delete();
+            });
+        }
+
+        if ($employee->secondary_email && ! $employee->secondary_email_verified_at) {
+            $verification->send($employee);
+        }
+
+        return response()->json([
+            'secondary_email' => $employee->secondary_email,
+            'secondary_email_verified' => $employee->secondary_email_verified_at !== null,
+        ]);
     }
 
     public function destroy(Request $request, User $employee): JsonResponse
