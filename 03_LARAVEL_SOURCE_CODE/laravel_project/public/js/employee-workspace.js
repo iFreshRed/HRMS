@@ -1,8 +1,10 @@
 const employeeSections = [...document.querySelectorAll('[data-employee-section]')];
 const employeeNavLinks = [...document.querySelectorAll('.nav a[data-section]')];
 const employeeSectionContent = {
-    profile: ['My profile', 'Your personal PeopleSphere workspace.'],
-    roster: ['Roster / Shifts', 'View your published schedule and shifts.'],
+    dashboard: ['Dashboard', 'Your schedule, attendance, and requests at a glance.'],
+    profile: ['My profile', 'Manage your personal and employment details.'],
+    roster: ['My Shifts', 'View your published schedule and work assignments.'],
+    attendance: ['Attendance', 'Save and review time records for your scheduled shifts.'],
     documents: ['Documents / Payslips', 'Access documents shared with you.'],
     'leave-request': ['Leave Request', 'Review your leave request history.']
 };
@@ -20,49 +22,6 @@ function showEmployeeSection(sectionName) {
 
     document.getElementById('employeePageTitle').textContent = employeeSectionContent[activeSection][0];
     document.getElementById('employeePageSubtitle').textContent = employeeSectionContent[activeSection][1];
-}
-
-function animateEmployeeLeaveSummary() {
-    const summary = document.querySelector('[data-leave-summary]');
-    if (!summary) return;
-
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const cards = [...summary.querySelectorAll('.employee-leave-card')];
-    summary.classList.add('is-animated');
-
-    cards.forEach((card, index) => {
-        const value = card.querySelector('[data-leave-count]');
-        const fill = card.querySelector('[data-leave-progress]');
-        const target = Number(value.dataset.leaveCount);
-        const progress = Number(fill.dataset.leaveProgress);
-
-        if (reducedMotion) {
-            value.textContent = String(target);
-            fill.style.width = `${progress}%`;
-            return;
-        }
-
-        value.textContent = '0';
-        fill.style.width = '0%';
-        requestAnimationFrame(() => {
-            fill.style.width = `${progress}%`;
-        });
-
-        window.setTimeout(() => {
-            const startTime = performance.now();
-            const duration = 950;
-
-            function updateCount(timestamp) {
-                const fraction = Math.min((timestamp - startTime) / duration, 1);
-                const easedFraction = 1 - Math.pow(1 - fraction, 3);
-                value.textContent = String(Math.round(target * easedFraction));
-
-                if (fraction < 1) requestAnimationFrame(updateCount);
-            }
-
-            requestAnimationFrame(updateCount);
-        }, index * 140);
-    });
 }
 
 function initializeEmployeeCalendar() {
@@ -225,6 +184,47 @@ window.addEventListener('hashchange', () => {
 });
 
 showEmployeeSection(window.location.hash.slice(1) || document.body.dataset.initialSection);
-animateEmployeeLeaveSummary();
 initializeEmployeeCalendar();
 initializeEmployeeLeaveRequestForm();
+
+document.querySelector('#employeeAttendanceShifts')?.addEventListener('click', async event => {
+    const button = event.target.closest('[data-attendance-action]');
+    if (!button) return;
+
+    const feedback = document.querySelector('#employeeAttendanceFeedback');
+    const action = button.dataset.attendanceAction === 'time-out' ? 'timeOut' : 'timeIn';
+    const url = window.employeeAttendanceEndpoints[action].replace(
+        '__ID__',
+        encodeURIComponent(button.dataset.shiftId),
+    );
+    button.disabled = true;
+    button.textContent = 'Saving attendance...';
+
+    try {
+        const response = await fetch(url, {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+            },
+        });
+        const result = await response.json();
+
+        if (!response.ok) {
+            const validationMessage = result.errors
+                ? Object.values(result.errors).flat().join(' ')
+                : '';
+            throw new Error(validationMessage || result.message || 'Attendance could not be saved.');
+        }
+
+        feedback.textContent = result.message;
+        window.location.hash = 'attendance';
+        window.location.reload();
+    } catch (error) {
+        feedback.textContent = error.message;
+        button.disabled = false;
+        button.textContent = action === 'timeIn'
+            ? 'Save attendance — Time in'
+            : 'Save attendance — Time out';
+    }
+});

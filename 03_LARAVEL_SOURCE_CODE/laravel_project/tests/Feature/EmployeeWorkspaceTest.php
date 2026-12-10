@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\CompanyHoliday;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -28,7 +29,7 @@ class EmployeeWorkspaceTest extends TestCase
 
         $this->get(route('employee.workspace', absolute: false))
             ->assertOk()
-            ->assertSee('My profile')
+            ->assertSee('Dashboard')
             ->assertSee('Email not verified');
     }
 
@@ -55,24 +56,27 @@ class EmployeeWorkspaceTest extends TestCase
             ->get(route('employee.workspace', absolute: false));
 
         $response->assertOk()
+            ->assertSee('data-section="dashboard"', false)
+            ->assertSee('js/count-up.js', false)
             ->assertSee('Profile')
-            ->assertSee('Roster / Shifts')
+            ->assertSee('My Shifts')
             ->assertSee('Documents / Payslips')
             ->assertSee('Leave Request')
             ->assertSee('Edit profile')
             ->assertSee('Email verified')
             ->assertSee('employee-account-avatar', false)
-            ->assertSee('Total Leave')
-            ->assertSee('Used Leave')
-            ->assertSee('Remaining Leave')
-            ->assertSee('Sample leave balance only')
+            ->assertSee('Upcoming shifts')
+            ->assertDontSee('View shifts')
+            ->assertDontSee('Request leave')
+            ->assertSee('data-count-up', false)
+            ->assertSee('Pending leave')
+            ->assertSee('Saved drafts')
+            ->assertSee('Attendance records')
+            ->assertDontSee('Positions &amp; Payroll Groups', false)
             ->assertSee('Add your birthday in Edit profile')
-            ->assertSee('data-leave-count="20"', false)
-            ->assertSee('data-leave-count="5"', false)
-            ->assertSee('data-leave-count="15"', false)
             ->assertSee('EMP-1002')
             ->assertDontSee('Payroll Records')
-            ->assertDontSee('data-section="dashboard"', false);
+            ->assertDontSee('Sample leave balance only');
     }
 
     public function test_employee_profile_name_shows_their_birthday_in_a_cloud_tooltip(): void
@@ -139,6 +143,25 @@ class EmployeeWorkspaceTest extends TestCase
             ->assertSee('datetime="2027-03-25"', false)
             ->assertSee('datetime="2027-03-26"', false)
             ->assertDontSee('datetime="2026-12-08"', false);
+    }
+
+    public function test_company_holidays_are_shown_in_the_employee_list_and_calendar(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 1, 12, 0, 0, 'Asia/Manila'));
+        $employee = User::factory()->create(['role' => 'employee']);
+        CompanyHoliday::query()->create([
+            'name' => 'Company Foundation Day',
+            'holiday_date' => '2026-12-12',
+            'type' => 'Special',
+        ]);
+
+        $this->actingAs($employee)
+            ->get(route('employee.workspace', absolute: false))
+            ->assertOk()
+            ->assertSee('National &amp; company', false)
+            ->assertSee('Company Foundation Day')
+            ->assertSee('Dec 12 · Company')
+            ->assertSee('2026-12-12');
     }
 
     public function test_employee_profile_edit_page_links_back_to_employee_profile(): void

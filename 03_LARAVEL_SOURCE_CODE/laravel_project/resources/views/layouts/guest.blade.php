@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="{{ asset('css/peoplesphere.css') }}">
 </head>
 <body>
-    @if (request()->routeIs('login'))
+    @if (request()->routeIs('login', 'register'))
         <main class="login-layout">
             <section class="login-brand-panel">
                 <a class="login-brand-logo" href="{{ route('home') }}">
@@ -26,8 +26,8 @@
                     <span class="palette-rust"></span>
                 </div>
             </section>
-            <section class="login-form-panel" aria-label="Sign in">
-                <div class="login-card">
+            <section class="login-form-panel" aria-label="{{ request()->routeIs('register') ? 'First administrator registration' : 'Sign in' }}">
+                <div class="login-card {{ request()->routeIs('register') ? 'register-card' : '' }}">
                     {{ $slot }}
                 </div>
             </section>

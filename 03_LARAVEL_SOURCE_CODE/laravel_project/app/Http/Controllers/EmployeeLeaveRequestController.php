@@ -14,7 +14,7 @@ class EmployeeLeaveRequestController extends Controller
 {
     public function store(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->role === 'employee', 403);
+        abort_unless(in_array($request->user()->role, ['employee', 'staff'], true), 403);
 
         $validatedAction = $request->validate([
             'intent' => ['required', Rule::in(['draft', 'submit'])],
@@ -134,6 +134,12 @@ class EmployeeLeaveRequestController extends Controller
 
     private function leaveWorkspaceRedirect(string $status): RedirectResponse
     {
+        if (auth()->user()->role === 'staff') {
+            return redirect()
+                ->route('staff.workspace', ['section' => 'leave-requests'])
+                ->with('status', $status);
+        }
+
         return redirect()
             ->to(route('employee.workspace', [], false).'#leave-request')
             ->with('status', $status);

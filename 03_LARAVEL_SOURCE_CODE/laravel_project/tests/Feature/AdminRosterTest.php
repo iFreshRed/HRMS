@@ -25,15 +25,22 @@ class AdminRosterTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.roster.manage', absolute: false))
             ->assertOk()
-            ->assertSee('Manage shifts')
+            ->assertSee('Shift Management')
             ->assertSee($employee->name)
-            ->assertSee('Assign a shift')
-            ->assertSee('Back to calendar')
-            ->assertSee('placeholder="08:00 AM"', false)
-            ->assertSee('placeholder="04:00 PM"', false);
+            ->assertSee('Assign a weekday schedule')
+            ->assertSee('Assign a single-day shift')
+            ->assertSee('Department')
+            ->assertSee('Work / task')
+            ->assertSee('Morning work period')
+            ->assertSee('Afternoon work period')
+            ->assertSee('name="break_start_time"', false)
+            ->assertSee('value="08:00 AM"', false)
+            ->assertSee('value="04:00 PM"', false);
 
         $this->post(route('admin.roster.store', absolute: false), [
+            'department' => 'CCS',
             'user_id' => $employee->id,
+            'work' => 'Opening shift coverage',
             'shift_date' => $shiftDate,
             'start_time' => '12:00 PM',
             'end_time' => '01:00 PM',
@@ -47,15 +54,22 @@ class AdminRosterTest extends TestCase
             'shift_date' => $shiftDate.' 00:00:00',
             'start_time' => '12:00',
             'end_time' => '13:00',
+            'work' => 'Opening shift coverage',
             'notes' => 'Opening shift',
         ]);
 
         $this->get(route('admin.roster.manage', absolute: false))
             ->assertOk()
-            ->assertSee('12:00 PM – 1:00 PM');
+            ->assertSee('Opening shift coverage')
+            ->assertSee('12:00 PM – 1:00 PM')
+            ->assertSee('<dialog id="rosterEditDialog', false)
+            ->assertSee('data-open-roster-edit=', false)
+            ->assertDontSee('<details class="roster-edit">', false);
 
         $this->patch(route('admin.roster.update', $shift, absolute: false), [
+            'department' => 'CCS',
             'user_id' => $employee->id,
+            'work' => 'Updated service desk work',
             'shift_date' => $shiftDate,
             'start_time' => '09:00 AM',
             'end_time' => '05:00 PM',
@@ -66,6 +80,7 @@ class AdminRosterTest extends TestCase
             'id' => $shift->id,
             'start_time' => '09:00',
             'end_time' => '17:00',
+            'work' => 'Updated service desk work',
             'notes' => 'Updated shift',
         ]);
 
@@ -74,21 +89,219 @@ class AdminRosterTest extends TestCase
         $this->assertDatabaseMissing('employee_shifts', ['id' => $shift->id]);
     }
 
+    public function test_shift_notes_are_limited_to_120_characters(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $employee = User::factory()->create([
+            'role' => 'employee',
+            'employee_number' => 'EMP-0042',
+            'department' => 'CCS',
+        ]);
+        $shiftDate = Carbon::today('Asia/Manila')->addDay()->toDateString();
+        $notesLimit = str_repeat('x', 120);
+        $notesOverLimit = str_repeat('x', 121);
+        $payload = [
+            'department' => 'CCS',
+            'user_id' => $employee->id,
+            'work' => 'Opening shift coverage',
+            'shift_date' => $shiftDate,
+            'start_time' => '08:00 AM',
+            'end_time' => '04:00 PM',
+            'notes' => $notesOverLimit,
+        ];
+
+        $this->actingAs($admin)
+            ->get(route('admin.roster.manage', absolute: false))
+            ->assertOk()
+            ->assertSee('maxlength="120"', false);
+
+        $this->from(route('admin.roster.manage', absolute: false))
+            ->post(route('admin.roster.store', absolute: false), $payload)
+            ->assertRedirect(route('admin.roster.manage', absolute: false))
+            ->assertSessionHasErrors('notes');
+        $this->assertDatabaseCount('employee_shifts', 0);
+
+        $payload['notes'] = $notesLimit;
+        $this->post(route('admin.roster.store', absolute: false), $payload)
+            ->assertRedirect(route('admin.roster.manage', absolute: false));
+
+        $shift = EmployeeShift::query()->firstOrFail();
+        $this->assertSame($notesLimit, $shift->notes);
+
+        $payload['notes'] = $notesOverLimit;
+        $this->from(route('admin.roster.manage', absolute: false))
+            ->patch(route('admin.roster.update', $shift, absolute: false), $payload)
+            ->assertRedirect(route('admin.roster.manage', absolute: false))
+            ->assertSessionHasErrors('notes');
+        $this->assertSame($notesLimit, $shift->refresh()->notes);
+
+        $this->from(route('admin.roster.manage', absolute: false))
+            ->post(route('admin.roster.recurring', absolute: false), [
+                'department' => 'CCS',
+                'user_id' => $employee->id,
+                'start_date' => $shiftDate,
+                'end_date' => $shiftDate,
+                'morning_start' => '08:00 AM',
+                'morning_end' => '11:30 AM',
+                'afternoon_start' => '01:00 PM',
+                'afternoon_end' => '04:30 PM',
+                'work' => 'Regular weekday shift',
+                'notes' => $notesOverLimit,
+            ])
+            ->assertRedirect(route('admin.roster.manage', absolute: false))
+            ->assertSessionHasErrors('notes');
+        $this->assertDatabaseCount('employee_shifts', 1);
+    }
+
+    public function test_admin_roster_paginates_shifts_in_pages_of_thirty_and_preserves_search(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 10, 12, 0, 0, 'Asia/Manila'));
+        $admin = User::factory()->create(['role' => 'admin']);
+        $employee = User::factory()->create([
+            'role' => 'employee',
+            'employee_number' => 'EMP-0041',
+            'department' => 'CCS',
+        ]);
+        $firstDate = Carbon::today('Asia/Manila')->addDay();
+
+        for ($index = 1; $index <= 65; $index++) {
+            EmployeeShift::create([
+                'user_id' => $employee->id,
+                'shift_date' => $firstDate->copy()->addDays($index - 1)->toDateString(),
+                'start_time' => '08:00',
+                'end_time' => '17:00',
+                'work' => 'Task '.$index,
+            ]);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('admin.roster.manage', absolute: false))
+            ->assertOk()
+            ->assertSee('65 shifts')
+            ->assertSee('Showing 1–30 of 65 records')
+            ->assertSee('Task 1')
+            ->assertSee('Task 30')
+            ->assertDontSee('Task 31')
+            ->assertSee('page=2', false);
+
+        $this->get(route('admin.roster.manage', ['search' => 'Task', 'page' => 2], absolute: false))
+            ->assertOk()
+            ->assertSee('Showing 31–60 of 65 records')
+            ->assertSee('Task 31')
+            ->assertSee('Task 60')
+            ->assertDontSee('Task 30')
+            ->assertSee('search=Task', false);
+
+        $this->get(route('admin.roster.manage', ['search' => 'Task 41'], absolute: false))
+            ->assertOk()
+            ->assertSee('Showing 1–1 of 1 records')
+            ->assertSee('Task 41')
+            ->assertDontSee('Task 40')
+            ->assertDontSee('<nav class="roster-pagination"', false);
+    }
+
+    public function test_admin_can_assign_weekday_split_shifts_for_a_department_employee(): void
+    {
+        $this->travelTo(Carbon::create(2026, 12, 11, 10, 0, 0, 'Asia/Manila'));
+        $admin = User::factory()->create(['role' => 'admin']);
+        $employee = User::factory()->create([
+            'role' => 'employee',
+            'department' => 'CCS',
+        ]);
+        $staff = User::factory()->create([
+            'role' => 'staff',
+            'department' => 'CCS',
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('admin.roster.recurring', absolute: false), [
+                'department' => 'CCS',
+                'user_id' => $employee->id,
+                'start_date' => '2026-12-12',
+                'end_date' => '2026-12-16',
+                'morning_start' => '07:00 AM',
+                'morning_end' => '11:30 AM',
+                'afternoon_start' => '01:00 PM',
+                'afternoon_end' => '04:30 PM',
+                'work' => 'Front desk coverage',
+                'notes' => 'Weekday team',
+            ])
+            ->assertRedirect(route('admin.roster.manage', absolute: false))
+            ->assertSessionHas('status', '3 weekday shifts assigned successfully.');
+
+        $this->assertDatabaseCount('employee_shifts', 3);
+        foreach (['2026-12-14', '2026-12-15', '2026-12-16'] as $date) {
+            $this->assertDatabaseHas('employee_shifts', [
+                'user_id' => $employee->id,
+                'shift_date' => $date,
+                'start_time' => '07:00',
+                'break_start_time' => '11:30',
+                'break_end_time' => '13:00',
+                'end_time' => '16:30',
+                'work' => 'Front desk coverage',
+                'notes' => 'Weekday team',
+            ]);
+        }
+
+        $this->actingAs($admin)
+            ->get(route('admin.roster.manage', absolute: false))
+            ->assertOk()
+            ->assertDontSee('<option value="'.$staff->id.'"', false);
+
+        $this->postJson(route('admin.roster.recurring', absolute: false), [
+            'department' => 'CCS',
+            'user_id' => $staff->id,
+            'start_date' => '2026-12-17',
+            'end_date' => '2026-12-17',
+            'morning_start' => '07:00 AM',
+            'morning_end' => '11:30 AM',
+            'afternoon_start' => '01:00 PM',
+            'afternoon_end' => '04:30 PM',
+            'work' => 'Staff coverage',
+        ])->assertUnprocessable()->assertJsonValidationErrors('user_id');
+    }
+
     public function test_shift_times_must_include_am_or_pm(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $employee = User::factory()->create(['role' => 'employee']);
+        $employee = User::factory()->create(['role' => 'employee', 'department' => 'CCS']);
 
         $this->actingAs($admin)
             ->from(route('admin.roster.manage', absolute: false))
             ->post(route('admin.roster.store', absolute: false), [
+                'department' => 'CCS',
                 'user_id' => $employee->id,
+                'work' => 'Reception coverage',
                 'shift_date' => Carbon::today('Asia/Manila')->addDay()->toDateString(),
                 'start_time' => '12:00',
                 'end_time' => '01:00 PM',
             ])
             ->assertRedirect(route('admin.roster.manage', absolute: false))
             ->assertSessionHasErrors('start_time');
+
+        $this->assertDatabaseCount('employee_shifts', 0);
+    }
+
+    public function test_admin_cannot_assign_an_employee_from_a_different_department(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $employee = User::factory()->create([
+            'role' => 'employee',
+            'department' => 'NURSING',
+        ]);
+
+        $this->actingAs($admin)
+            ->from(route('admin.roster.manage', absolute: false))
+            ->post(route('admin.roster.store', absolute: false), [
+                'department' => 'CCS',
+                'user_id' => $employee->id,
+                'work' => 'Reception coverage',
+                'shift_date' => Carbon::today('Asia/Manila')->addDay()->toDateString(),
+                'start_time' => '08:00 AM',
+                'end_time' => '04:00 PM',
+            ])
+            ->assertRedirect(route('admin.roster.manage', absolute: false))
+            ->assertSessionHasErrors('user_id');
 
         $this->assertDatabaseCount('employee_shifts', 0);
     }
@@ -143,7 +356,7 @@ class AdminRosterTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.roster.calendar', ['week' => '2026-12-09'], absolute: false))
             ->assertOk()
-            ->assertSee('Roster / Shifts')
+            ->assertSee('Shift Management')
             ->assertSee('Dec 6 – Dec 12, 2026')
             ->assertSee('Calendar Employee')
             ->assertSee('8:00 AM')
@@ -268,7 +481,7 @@ class AdminRosterTest extends TestCase
             ->assertSee('1 assigned shifts in this view');
     }
 
-    public function test_roster_workspace_opens_month_view_and_supports_other_calendar_views(): void
+    public function test_shift_management_is_the_main_workspace_and_calendar_views_remain_available(): void
     {
         $this->travelTo(Carbon::create(2026, 12, 9, 10, 0, 0, 'Asia/Manila'));
         $admin = User::factory()->create(['role' => 'admin']);
@@ -288,20 +501,23 @@ class AdminRosterTest extends TestCase
         $this->actingAs($admin)
             ->get(route('admin.roster.index', absolute: false))
             ->assertOk()
-            ->assertSee('Main Roster')
-            ->assertSee('December 2026')
-            ->assertSee('Month')
-            ->assertSee('Week')
-            ->assertSee('Day')
-            ->assertSee('List')
+            ->assertSee('Shift Management')
+            ->assertSee('Assign a weekday schedule')
+            ->assertSee('Department')
+            ->assertSee('Work / task')
             ->assertSee('Calendar Employee')
-            ->assertSee('8:00 AM');
+            ->assertDontSee('Main Roster');
 
         $this->get(route('admin.roster.calendar', [
             'view' => 'week',
             'date' => '2026-12-09',
         ], absolute: false))
             ->assertOk()
+            ->assertSee('Dec 6 – Dec 12, 2026')
+            ->assertSee('Month')
+            ->assertSee('Week')
+            ->assertSee('Day')
+            ->assertSee('List')
             ->assertSee('Employee roster for the selected week', false)
             ->assertSee('Calendar Employee');
 
@@ -346,7 +562,9 @@ class AdminRosterTest extends TestCase
         $this->actingAs($admin)
             ->from(route('admin.roster.manage', absolute: false))
             ->post(route('admin.roster.store', absolute: false), [
+                'department' => 'CCS',
                 'user_id' => $admin->id,
+                'work' => 'Reception coverage',
                 'shift_date' => $shiftDate,
                 'start_time' => '08:00 AM',
                 'end_time' => '04:00 PM',
@@ -360,7 +578,7 @@ class AdminRosterTest extends TestCase
     public function test_an_employee_cannot_receive_overlapping_shifts(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $employee = User::factory()->create(['role' => 'employee']);
+        $employee = User::factory()->create(['role' => 'employee', 'department' => 'CCS']);
         $shiftDate = Carbon::today('Asia/Manila')->addDay()->toDateString();
 
         EmployeeShift::create([
@@ -373,7 +591,9 @@ class AdminRosterTest extends TestCase
         $this->actingAs($admin)
             ->from(route('admin.roster.manage', absolute: false))
             ->post(route('admin.roster.store', absolute: false), [
+                'department' => 'CCS',
                 'user_id' => $employee->id,
+                'work' => 'Front desk support',
                 'shift_date' => $shiftDate,
                 'start_time' => '03:00 PM',
                 'end_time' => '06:00 PM',

@@ -3,91 +3,84 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>PeopleSphere - Employee Workspace</title>
     <link rel="stylesheet" href="{{ asset('css/peoplesphere.css') }}?v={{ hash_file('sha256', public_path('css/peoplesphere.css')) }}">
+    <script>
+        window.employeeAttendanceEndpoints = @js([
+            'timeIn' => route('employee.attendance.time-in', ['shift' => '__ID__'], absolute: false),
+            'timeOut' => route('employee.attendance.time-out', ['shift' => '__ID__'], absolute: false),
+        ]);
+    </script>
     <script>window.employeeCalendarEvents = @js($calendarEvents);</script>
     <script src="{{ asset('js/profile-menu.js') }}" defer></script>
+    <script src="{{ asset('js/workspace-filters.js') }}" defer></script>
+    <script src="{{ asset('js/count-up.js') }}?v={{ hash_file('sha256', public_path('js/count-up.js')) }}" defer></script>
     <script src="{{ asset('js/employee-workspace.js') }}?v={{ hash_file('sha256', public_path('js/employee-workspace.js')) }}" defer></script>
 </head>
-<body data-initial-section="{{ $errors->any() ? 'leave-request' : 'profile' }}">
+<body class="employee-workspace-page" data-initial-section="{{ $errors->any() ? 'leave-request' : 'dashboard' }}">
 <div class="app">
     @include('partials.people-sidebar', [
         'workspaceBaseUrl' => route('employee.workspace', absolute: false),
-        'activeSection' => 'profile',
+        'activeSection' => 'dashboard',
     ])
 
     <main class="main">
         <header class="topbar">
             <div>
-                <h1 id="employeePageTitle">My profile</h1>
-                <p class="subtitle" id="employeePageSubtitle">Your personal PeopleSphere workspace.</p>
+                <h1 id="employeePageTitle">Dashboard</h1>
+                <p class="subtitle" id="employeePageSubtitle">Your schedule, attendance, and requests at a glance.</p>
             </div>
         </header>
 
         <div class="employee-portal-content">
-            <section class="employee-portal-section" id="profile" data-employee-section="profile">
-                <article class="employee-portal-card">
-                    <div class="employee-account-heading">
-                        <p class="preview-eyebrow">Account details</p>
-                        <a class="secondary employee-profile-edit" href="{{ route('profile.edit') }}">Edit profile</a>
-                    </div>
-                    <div class="employee-account-summary">
-                        <span class="employee-account-avatar" aria-hidden="true">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
-                        <div class="employee-account-identity">
-                            <h2>
-                                <span
-                                    class="employee-account-name-birthday"
-                                    tabindex="0"
-                                    aria-describedby="employeeBirthdayTooltip"
-                                >
-                                    {{ auth()->user()->name }}
-                                    <span class="employee-account-birthday-bubble" id="employeeBirthdayTooltip" role="tooltip">
-                                        {{ auth()->user()->date_of_birth?->format('F j') ?? 'Add your birthday in Edit profile' }}
-                                    </span>
-                                </span>
-                            </h2>
-                            <p>{{ auth()->user()->email }}</p>
-                            <small class="employee-account-id">ID: <strong>{{ auth()->user()->employee_number ?: 'Not assigned' }}</strong></small>
-                            @if (auth()->user()->department)
-                                <small class="employee-account-id">Department: <strong>{{ auth()->user()->department }}</strong></small>
-                            @endif
-                        </div>
-                        <span class="employee-email-status {{ auth()->user()->hasVerifiedEmail() ? 'verified' : 'unverified' }}" role="status">
-                            {{ auth()->user()->hasVerifiedEmail() ? 'Email verified' : 'Email not verified' }}
-                        </span>
+            <section class="employee-portal-section" id="dashboard" data-employee-section="dashboard">
+                <article class="employee-portal-card employee-dashboard-hero">
+                    <div>
+                        <p class="preview-eyebrow">{{ $today->format('l, F j, Y') }} · {{ auth()->user()->department ?: 'PeopleSphere' }}</p>
+                        <h2>Welcome back, {{ auth()->user()->name }}</h2>
+                        <p>Keep track of your upcoming shifts, attendance, and time away.</p>
                     </div>
                 </article>
 
-                <section class="employee-leave-summary" data-leave-summary aria-label="Leave balance summary">
-                    <article class="employee-leave-card total">
-                        <div class="employee-leave-card-heading">
-                            <span>Total Leave</span>
-                            <span class="employee-leave-caption">Annual allowance</span>
-                        </div>
-                        <strong class="employee-leave-value" data-leave-count="20" aria-label="20 days">20</strong>
-                        <span class="employee-leave-unit">days per year</span>
-                        <div class="employee-leave-track" aria-hidden="true"><span class="employee-leave-fill" data-leave-progress="100" style="width:100%"></span></div>
-                    </article>
-                    <article class="employee-leave-card used">
-                        <div class="employee-leave-card-heading">
-                            <span>Used Leave</span>
-                            <span class="employee-leave-caption">Sample usage</span>
-                        </div>
-                        <strong class="employee-leave-value" data-leave-count="5" aria-label="5 days">5</strong>
-                        <span class="employee-leave-unit">days used</span>
-                        <div class="employee-leave-track" aria-hidden="true"><span class="employee-leave-fill" data-leave-progress="25" style="width:25%"></span></div>
-                    </article>
-                    <article class="employee-leave-card remaining">
-                        <div class="employee-leave-card-heading">
-                            <span>Remaining Leave</span>
-                            <span class="employee-leave-caption">Available</span>
-                        </div>
-                        <strong class="employee-leave-value" data-leave-count="15" aria-label="15 days">15</strong>
-                        <span class="employee-leave-unit">days remaining</span>
-                        <div class="employee-leave-track" aria-hidden="true"><span class="employee-leave-fill" data-leave-progress="75" style="width:75%"></span></div>
-                    </article>
+                <section class="employee-dashboard-stats" aria-label="Your workspace summary">
+                    <a href="{{ route('employee.workspace', absolute: false) }}#roster"><span>Upcoming shifts</span><strong data-count-up>{{ $shifts->count() }}</strong><small>Assigned to you</small></a>
+                    <a href="{{ route('employee.workspace', absolute: false) }}#leave-request"><span>Pending leave</span><strong data-count-up>{{ $pendingLeaveCount }}</strong><small>Awaiting review</small></a>
+                    <a href="{{ route('employee.workspace', absolute: false) }}#leave-request"><span>Saved drafts</span><strong data-count-up>{{ $draftLeaveCount }}</strong><small>Continue anytime</small></a>
+                    <a href="{{ route('employee.workspace', absolute: false) }}#attendance"><span>Attendance records</span><strong data-count-up>{{ $attendanceCount }}</strong><small>Saved time records</small></a>
                 </section>
-                <p class="employee-leave-note">Sample leave balance only — not yet linked to leave requests.</p>
+
+                <div class="employee-dashboard-overview">
+                    <section class="employee-home-panel">
+                        <div class="employee-home-panel-heading">
+                            <div><p class="preview-eyebrow">On your schedule</p><h2>Upcoming shifts</h2></div>
+                            <a href="{{ route('employee.workspace', absolute: false) }}#roster">View all <span aria-hidden="true">→</span></a>
+                        </div>
+                        @forelse ($shifts->take(3) as $shift)
+                            <article class="employee-dashboard-list-item">
+                                <time datetime="{{ $shift->shift_date->toDateString() }}"><strong>{{ $shift->shift_date->format('M j') }}</strong><span>{{ $shift->shift_date->format('D') }}</span></time>
+                                <div><strong>{{ $shift->work }}</strong><span>{{ $shift->formattedSchedule() }}</span></div>
+                            </article>
+                        @empty
+                            <div class="employee-portal-empty"><strong>No upcoming shifts</strong><p>Your department staff will add your schedule here.</p></div>
+                        @endforelse
+                    </section>
+
+                    <section class="employee-home-panel">
+                        <div class="employee-home-panel-heading">
+                            <div><p class="preview-eyebrow">Time away</p><h2>Recent leave requests</h2></div>
+                            <a href="{{ route('employee.workspace', absolute: false) }}#leave-request">View requests <span aria-hidden="true">→</span></a>
+                        </div>
+                        @forelse ($dashboardLeaveRequests as $leaveRequest)
+                            <article class="employee-dashboard-leave-item">
+                                <div><strong>{{ $leaveRequest->leave_type }}</strong><span>{{ $leaveRequest->start_date?->format('M j') ?? 'Dates needed' }}{{ $leaveRequest->end_date ? ' – '.$leaveRequest->end_date->format('M j, Y') : '' }}</span></div>
+                                <span class="employee-request-status {{ strtolower($leaveRequest->status) }}">{{ $leaveRequest->status }}</span>
+                            </article>
+                        @empty
+                            <div class="employee-portal-empty"><strong>No leave requests yet</strong><p>Start a request or save a draft for later.</p><a href="{{ route('employee.workspace', absolute: false) }}#leave-request">Create a request</a></div>
+                        @endforelse
+                    </section>
+                </div>
 
                 <div class="employee-home-panels">
                     <section class="employee-home-panel employee-calendar-panel" aria-labelledby="employeeCalendarTitle">
@@ -119,11 +112,11 @@
                     <section class="employee-home-panel" aria-labelledby="employeeHolidaysTitle">
                         <div class="employee-home-panel-heading">
                             <div>
-                                <p class="preview-eyebrow">Philippines</p>
+                                <p class="preview-eyebrow">National &amp; company</p>
                                 <h2 id="employeeHolidaysTitle">Upcoming holidays</h2>
                             </div>
                         </div>
-                        <p class="employee-home-panel-note">Regular national holidays; special dates may vary by proclamation.</p>
+                        <p class="employee-home-panel-note">National holidays and company-designated days off.</p>
                         @if ($upcomingHolidays->isEmpty())
                             <p class="employee-home-empty">No upcoming holidays to show.</p>
                         @else
@@ -131,7 +124,7 @@
                                 @foreach ($upcomingHolidays as $holiday)
                                     <li>
                                         <strong>{{ $holiday['name'] }}</strong>
-                                        <time datetime="{{ $holiday['date'] }}">{{ $holiday['display_date'] }}</time>
+                                        <time datetime="{{ $holiday['date'] }}">{{ $holiday['display_date'] }}{{ isset($holiday['source']) ? ' · '.$holiday['source'] : '' }}</time>
                                     </li>
                                 @endforeach
                             </ul>
@@ -168,30 +161,172 @@
                 </div>
             </section>
 
+            <section class="employee-portal-section" id="profile" data-employee-section="profile" hidden>
+                <article class="employee-portal-card">
+                    <div class="employee-account-heading">
+                        <div><p class="preview-eyebrow">Your account</p><h2>Profile information</h2></div>
+                        <a class="secondary employee-profile-edit" href="{{ route('profile.edit') }}">Edit profile</a>
+                    </div>
+                    <div class="employee-account-summary">
+                        <span class="employee-account-avatar" aria-hidden="true">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
+                        <div class="employee-account-identity">
+                            <h2>
+                                <span class="employee-account-name-birthday" tabindex="0" aria-describedby="employeeBirthdayTooltip">
+                                    {{ auth()->user()->name }}
+                                    <span class="employee-account-birthday-bubble" id="employeeBirthdayTooltip" role="tooltip">
+                                        {{ auth()->user()->date_of_birth?->format('F j') ?? 'Add your birthday in Edit profile' }}
+                                    </span>
+                                </span>
+                            </h2>
+                            <p>{{ auth()->user()->email }}</p>
+                        </div>
+                        <span class="employee-email-status {{ auth()->user()->hasVerifiedEmail() ? 'verified' : 'unverified' }}" role="status">
+                            {{ auth()->user()->hasVerifiedEmail() ? 'Email verified' : 'Email not verified' }}
+                        </span>
+                    </div>
+                    <div class="employee-profile-details">
+                        <div><span>Employee ID</span><strong>{{ auth()->user()->employee_number ?: 'Not assigned' }}</strong></div>
+                        <div><span>Department:</span><strong>{{ auth()->user()->department ?: 'Not assigned' }}</strong></div>
+                        <div><span>Position</span><strong>{{ auth()->user()->position?->name ?: auth()->user()->job_title ?: 'Not specified' }}</strong></div>
+                        <div><span>Hire date</span><strong>{{ auth()->user()->hire_date?->format('M j, Y') ?? 'Not recorded' }}</strong></div>
+                        <div><span>Payroll group</span><strong>{{ auth()->user()->payrollGroup?->name ?? 'Not assigned' }}</strong></div>
+                        <div><span>Monthly salary rate</span><strong>{{ auth()->user()->salary_rate !== null ? '₱'.number_format((float) auth()->user()->salary_rate, 2) : 'Not recorded' }}</strong></div>
+                        <div><span>Contact number</span><strong>{{ auth()->user()->contact_number ?: 'Not provided' }}</strong></div>
+                        <div><span>Gender</span><strong>{{ auth()->user()->gender ?: 'Not provided' }}</strong></div>
+                        <div class="employee-profile-address"><span>Address</span><strong>{{ auth()->user()->address ?: 'Not provided' }}</strong></div>
+                    </div>
+                </article>
+            </section>
+
             <section class="employee-portal-section" id="roster" data-employee-section="roster" hidden>
                 <article class="employee-portal-card">
                     <p class="preview-eyebrow">My schedule</p>
-                    <h2>Roster / Shifts</h2>
+                    <h2>My Shifts</h2>
                     @if ($shifts->isEmpty())
                         <div class="employee-portal-empty">
                             <strong>No roster published yet</strong>
                             <p>Your roster and shift schedule will appear here when an administrator assigns shifts.</p>
                         </div>
                     @else
-                        <div class="employee-roster-list">
+                        <div class="workspace-filter-bar" data-workspace-filter="employeeRosterList">
+                            <label class="workspace-filter-search">
+                                <span class="ui-icon" data-icon="search" aria-hidden="true"></span>
+                                <input type="search" data-filter-search placeholder="Search work or date" aria-label="Search your shifts">
+                            </label>
+                            <label class="workspace-filter-date">
+                                <span>From</span>
+                                <input type="date" data-filter-date-from aria-label="Filter shifts from date">
+                            </label>
+                            <label class="workspace-filter-date">
+                                <span>To</span>
+                                <input type="date" data-filter-date-to aria-label="Filter shifts to date">
+                            </label>
+                            <span class="workspace-filter-count" data-filter-count aria-live="polite"></span>
+                            <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear filters</button>
+                        </div>
+                        <div class="employee-roster-list" id="employeeRosterList">
                             @foreach ($shifts as $shift)
-                                <article class="employee-roster-shift">
+                                <article class="employee-roster-shift" data-filter-row data-date="{{ $shift->shift_date->toDateString() }}">
                                     <div>
                                         <time datetime="{{ $shift->shift_date->toDateString() }}">{{ $shift->shift_date->format('D, M j, Y') }}</time>
-                                        <strong>{{ \Illuminate\Support\Carbon::parse($shift->start_time)->format('g:i A') }} – {{ \Illuminate\Support\Carbon::parse($shift->end_time)->format('g:i A') }}</strong>
+                                        <strong>{{ $shift->formattedSchedule() }}</strong>
                                     </div>
+                                    <p><strong>Work:</strong> {{ $shift->work }}</p>
                                     @if ($shift->notes)
                                         <p>{{ $shift->notes }}</p>
                                     @endif
                                 </article>
                             @endforeach
+                            <div class="employee-filter-empty" data-filter-no-results hidden>No shifts match your search.</div>
                         </div>
                     @endif
+                </article>
+            </section>
+
+            <section class="employee-portal-section" id="attendance" data-employee-section="attendance" hidden>
+                <article class="employee-portal-card">
+                    <p class="preview-eyebrow">Time records</p>
+                    <h2>Attendance</h2>
+                    <p class="employee-home-panel-note">Save your time in and time out for shifts scheduled today. Your department staff will see updates in their Attendance workspace.</p>
+                    <p id="employeeAttendanceFeedback" class="employee-attendance-feedback" role="status" aria-live="polite"></p>
+
+                    @if ($todayShifts->isEmpty())
+                        <div class="employee-portal-empty">
+                            <strong>No shift scheduled today</strong>
+                            <p>Attendance becomes available here after your department staff assigns your shift.</p>
+                        </div>
+                    @else
+                        <div id="employeeAttendanceShifts" class="employee-attendance-shifts">
+                            @foreach ($todayShifts as $shift)
+                                @php($attendance = $shift->attendanceRecord)
+                                <article class="employee-attendance-shift">
+                                    <div>
+                                        <p class="employee-attendance-work">{{ $shift->work }}</p>
+                                        <time datetime="{{ $shift->shift_date->toDateString() }}">{{ $shift->shift_date->format('D, M j, Y') }}</time>
+                                        <strong>Scheduled: {{ $shift->formattedSchedule() }}</strong>
+                                    </div>
+                                    @if ($attendance?->time_in)
+                                        <p>Time in: <strong>{{ \Illuminate\Support\Carbon::parse($attendance->time_in)->format('g:i A') }}</strong> · {{ $attendance->status }}</p>
+                                    @endif
+                                    @if ($attendance?->time_out)
+                                        <p>Time out: <strong>{{ \Illuminate\Support\Carbon::parse($attendance->time_out)->format('g:i A') }}</strong></p>
+                                        <span class="employee-attendance-complete">Attendance saved</span>
+                                    @elseif ($attendance?->time_in)
+                                        <button class="primary" type="button" data-attendance-action="time-out" data-shift-id="{{ $shift->id }}">Save attendance — Time out</button>
+                                    @else
+                                        <button class="primary" type="button" data-attendance-action="time-in" data-shift-id="{{ $shift->id }}">Save attendance — Time in</button>
+                                    @endif
+                                </article>
+                            @endforeach
+                        </div>
+                    @endif
+
+                    <h3 class="employee-attendance-history-title">Recent attendance</h3>
+                    <div class="workspace-filter-bar" data-workspace-filter="employeeAttendanceRows">
+                        <label class="workspace-filter-search">
+                            <span class="ui-icon" data-icon="search" aria-hidden="true"></span>
+                            <input type="search" data-filter-search placeholder="Search task, date, or status" aria-label="Search your attendance">
+                        </label>
+                        <label class="workspace-filter-date">
+                            <span>From</span>
+                            <input type="date" data-filter-date-from aria-label="Filter attendance from date">
+                        </label>
+                        <label class="workspace-filter-date">
+                            <span>To</span>
+                            <input type="date" data-filter-date-to aria-label="Filter attendance to date">
+                        </label>
+                        <label class="workspace-filter-select">
+                            <span>Status</span>
+                            <select data-filter-attribute="status" aria-label="Filter attendance by status">
+                                <option value="">All statuses</option>
+                                @foreach ($attendanceRecords->pluck('status')->unique() as $status)
+                                    <option value="{{ strtolower($status) }}">{{ $status }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        <span class="workspace-filter-count" data-filter-count aria-live="polite"></span>
+                        <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear filters</button>
+                    </div>
+                    <div class="employee-attendance-table-wrap">
+                        <table class="employee-attendance-table">
+                            <thead><tr><th>Date</th><th>Work / task</th><th>Scheduled hours</th><th>Time in</th><th>Time out</th><th>Status</th></tr></thead>
+                            <tbody id="employeeAttendanceRows">
+                            @forelse ($attendanceRecords as $record)
+                                <tr data-filter-row data-status="{{ strtolower($record->status) }}" data-date="{{ $record->attendance_date->toDateString() }}">
+                                    <td>{{ $record->attendance_date->format('M j, Y') }}</td>
+                                    <td>{{ $record->shift?->work ?: 'No linked schedule' }}</td>
+                                    <td>{{ $record->shift?->formattedSchedule() ?? '—' }}</td>
+                                    <td>{{ $record->time_in ? \Illuminate\Support\Carbon::parse($record->time_in)->format('g:i A') : '—' }}</td>
+                                    <td>{{ $record->time_out ? \Illuminate\Support\Carbon::parse($record->time_out)->format('g:i A') : '—' }}</td>
+                                    <td>{{ $record->status }}</td>
+                                </tr>
+                            @empty
+                                <tr data-filter-empty><td colspan="6">No attendance records yet.</td></tr>
+                            @endforelse
+                            <tr data-filter-no-results hidden><td colspan="6">No attendance records match those filters.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
                 </article>
             </section>
 
@@ -287,9 +422,34 @@
                             <p>Your submitted requests and their review status will appear here.</p>
                         </div>
                     @else
-                        <div class="employee-leave-history" aria-label="Your leave request history">
+                        <div class="workspace-filter-bar" data-workspace-filter="employeeLeaveHistory" data-range-start-attribute="startDate" data-range-end-attribute="endDate">
+                            <label class="workspace-filter-search">
+                                <span class="ui-icon" data-icon="search" aria-hidden="true"></span>
+                                <input type="search" data-filter-search placeholder="Search leave type or reason" aria-label="Search your leave requests">
+                            </label>
+                            <label class="workspace-filter-date">
+                                <span>From</span>
+                                <input type="date" data-filter-date-from aria-label="Filter leave requests from date">
+                            </label>
+                            <label class="workspace-filter-date">
+                                <span>To</span>
+                                <input type="date" data-filter-date-to aria-label="Filter leave requests to date">
+                            </label>
+                            <label class="workspace-filter-select">
+                                <span>Status</span>
+                                <select data-filter-attribute="status" aria-label="Filter leave requests by status">
+                                    <option value="">All statuses</option>
+                                    @foreach ($leaveRequests->pluck('status')->unique() as $status)
+                                        <option value="{{ strtolower($status) }}">{{ $status }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                            <span class="workspace-filter-count" data-filter-count aria-live="polite"></span>
+                            <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear filters</button>
+                        </div>
+                        <div class="employee-leave-history" id="employeeLeaveHistory" aria-label="Your leave request history">
                             @foreach ($leaveRequests as $leaveRequest)
-                                <article class="employee-leave-history-item">
+                                <article class="employee-leave-history-item" data-filter-row data-status="{{ strtolower($leaveRequest->status) }}" data-start-date="{{ $leaveRequest->start_date?->toDateString() }}" data-end-date="{{ $leaveRequest->end_date?->toDateString() }}">
                                     <div class="employee-leave-history-heading">
                                         <div>
                                             <strong>{{ $leaveRequest->leave_type }}</strong>
@@ -327,6 +487,7 @@
                                     @endif
                                 </article>
                             @endforeach
+                            <div class="employee-filter-empty" data-filter-no-results hidden>No requests match your filters.</div>
                         </div>
                     @endif
                 </article>

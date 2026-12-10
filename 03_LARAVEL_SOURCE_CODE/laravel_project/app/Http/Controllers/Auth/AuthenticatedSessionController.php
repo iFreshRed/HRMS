@@ -28,9 +28,11 @@ class AuthenticatedSessionController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->route(
-            $request->user()->role === 'employee' ? 'employee.workspace' : 'dashboard'
-        );
+        return redirect()->route(match ($request->user()->role) {
+            'employee' => 'employee.workspace',
+            'staff' => 'staff.workspace',
+            default => 'dashboard',
+        });
     }
 
     /**

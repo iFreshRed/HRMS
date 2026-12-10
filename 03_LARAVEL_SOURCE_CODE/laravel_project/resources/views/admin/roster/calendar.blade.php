@@ -3,11 +3,11 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>PeopleSphere - Main Roster</title>
+    <title>PeopleSphere - Shift Management</title>
     <link rel="stylesheet" href="{{ asset('css/peoplesphere.css') }}">
     <script src="{{ asset('js/profile-menu.js') }}" defer></script>
 </head>
-<body>
+<body class="admin-shift-calendar-page">
 <div class="app">
     @include('partials.people-sidebar', [
         'workspaceBaseUrl' => route('dashboard', absolute: false),
@@ -17,15 +17,15 @@
     <main class="main">
         <header class="topbar roster-calendar-topbar">
             <div>
-                <h1>Roster / Shifts</h1>
-                <p class="subtitle">View employee schedules by month, week, day, or list.</p>
+                <h1>Shift Management</h1>
+                <p class="subtitle">View department work assignments by month, week, day, or list.</p>
             </div>
             <a class="primary roster-calendar-assign" href="{{ route('admin.roster.manage') }}">Assign a shift</a>
         </header>
 
         <section class="employee-form-card roster-calendar-card" aria-label="Main employee roster">
-            <nav class="roster-calendar-tabs" aria-label="Roster type">
-                <span class="roster-calendar-tab is-active" aria-current="page">Main Roster</span>
+            <nav class="roster-calendar-tabs" aria-label="Shift schedule">
+                <span class="roster-calendar-tab is-active" aria-current="page">Shift schedule</span>
             </nav>
 
             <form class="roster-filter-toolbar" method="GET" action="{{ route('admin.roster.calendar') }}">
@@ -96,7 +96,8 @@
                                     @foreach ($dayShifts->take(3) as $shift)
                                         <article class="roster-month-shift">
                                             <span>{{ $shift->user->name }}</span>
-                                            <time>{{ \Illuminate\Support\Carbon::parse($shift->start_time)->format('g:i A') }} – {{ \Illuminate\Support\Carbon::parse($shift->end_time)->format('g:i A') }}</time>
+                                            <small>{{ $shift->work }}</small>
+                                            <time>{{ $shift->formattedSchedule() }}</time>
                                         </article>
                                     @endforeach
                                     @if ($dayShifts->count() > 3)
@@ -139,7 +140,8 @@
                                                 <div class="roster-weekly-shifts">
                                                     @foreach ($dayShifts as $shift)
                                                         <article class="roster-weekly-shift">
-                                                            <time>{{ \Illuminate\Support\Carbon::parse($shift->start_time)->format('g:i A') }} – {{ \Illuminate\Support\Carbon::parse($shift->end_time)->format('g:i A') }}</time>
+                                                            <strong>{{ $shift->work }}</strong>
+                                                            <time>{{ $shift->formattedSchedule() }}</time>
                                                             @if ($shift->notes)
                                                                 <small>{{ $shift->notes }}</small>
                                                             @endif
@@ -176,6 +178,7 @@
                                             <tr>
                                                 <th scope="col">Employee</th>
                                                 <th scope="col">Department</th>
+                                                <th scope="col">Work / task</th>
                                                 <th scope="col">Hours</th>
                                                 <th scope="col">Notes</th>
                                             </tr>
@@ -185,7 +188,8 @@
                                                 <tr>
                                                     <td><strong>{{ $shift->user->name }}</strong><small>{{ $shift->user->employee_number ?: 'No ID' }}</small></td>
                                                     <td>{{ $shift->user->department ?: 'Department not assigned' }}</td>
-                                                    <td>{{ \Illuminate\Support\Carbon::parse($shift->start_time)->format('g:i A') }} – {{ \Illuminate\Support\Carbon::parse($shift->end_time)->format('g:i A') }}</td>
+                                                    <td>{{ $shift->work }}</td>
+                                                    <td>{{ $shift->formattedSchedule() }}</td>
                                                     <td>{{ $shift->notes ?: '—' }}</td>
                                                 </tr>
                                             @endforeach

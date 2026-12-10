@@ -4,9 +4,11 @@ Group 5 project for IT Elective 1 - Web Programming (PHP, Laravel, and MySQL).
 
 ## Current application scope
 
-The Laravel application currently supports role-based sign-in, admin-created employee accounts, profile updates, leave-request drafts and submissions, admin leave review, and employee shift scheduling with a roster calendar that supports month, week, day, and list views. Holiday and coworker-birthday information is shown in the employee workspace.
+The Laravel application currently supports role-based sign-in, admin-created employee accounts, profile updates, leave-request drafts and submissions, leave review, shift scheduling, attendance, departments, and payroll. Department staff can assign an employee a task across a chosen date range, repeating Monday–Friday, with separate morning and afternoon work periods. The example schedule is 7:00–11:30 AM and 1:00–4:30 PM; the periods and dates are staff-configurable. Each scheduled day has one time-in/time-out session, and the midday break is excluded from worked hours. Employees can save attendance only for shifts scheduled that day; time-in after the scheduled start is marked Late. Department staff can monitor schedule-linked attendance in their workspace. Reports are generated from persisted records. Holiday and coworker-birthday information is shown in the employee workspace.
 
-The dashboard also contains prototype sections for attendance, departments, payroll, and reports. Those sections are not backed by dedicated database tables or complete CRUD/report workflows yet. Department values are currently stored on the user record and selected from configuration. Treat these areas as incomplete when testing or presenting the system.
+Admins assign one employee account as staff for each department from the department form. The selected account is promoted to the `staff` role, and the previous staff member is returned to the `employee` role when replaced. Each staff member lands on a department-specific Dashboard, with Department employees, Leave requests, Shift Management, and Attendance available as separate pages. Accounting staff also have a Transactions page; other departments do not have access to it. Employees record their own attendance, and department staff see those records alongside the assigned shift.
+
+Profile, leave, shift, attendance, department, payroll, finance transaction, and employee-account records are stored in the application database. The MySQL schema backup is in `04_DATABASE/database_backup.sql`; Laravel migrations are the runtime schema source and should be applied with `php artisan migrate`. Existing departments without staff assignments must be assigned an employee by an admin before their department staff workspace is available. Reports are read-only views over the persisted records rather than separately stored report files.
 
 ## Repository layout
 
@@ -42,6 +44,7 @@ Requirements: PHP 8.3+, Composer, and MySQL. The checked-in `.env.example` is co
    ```
 
    The seeder creates a development admin account. Do not reuse its credentials in a public deployment; replace the demo seeding approach and credentials before production use.
+   `04_DATABASE/database_backup.sql` is a full schema snapshot containing `DROP TABLE` statements; use migrations for normal setup and never import that snapshot over a database containing data.
 
 5. To create database accounts for the 32 sample employees, set `DEMO_EMPLOYEE_PASSWORD` in the local `.env` and run:
 
@@ -51,7 +54,7 @@ Requirements: PHP 8.3+, Composer, and MySQL. The checked-in `.env.example` is co
 
    Their demo email addresses use surname-based `@gmail.com` names. Verify and replace those addresses before using real email features or deploying; the shared password is for local demonstration only.
 
-5. Start the app:
+6. Start the app:
 
    ```bash
    php artisan serve --host=127.0.0.1 --port=8000

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Models\Position;
+use App\Models\PayrollGroup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -12,15 +14,36 @@ class AdminEmployeeAccountTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_public_registration_is_unavailable(): void
+    public function test_admin_workspace_exposes_staff_accounts_for_the_separate_staff_list(): void
     {
-        $this->get('/register')->assertNotFound();
-        $this->post('/register')->assertNotFound();
+        $admin = User::factory()->create(['role' => 'admin']);
+        User::factory()->create([
+            'name' => 'Staff Account Holder',
+            'email' => 'staff.account@example.com',
+            'employee_number' => 'STF-0001',
+            'department' => 'CCS',
+            'employment_status' => 'Active',
+            'role' => 'staff',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard', absolute: false))
+            ->assertOk()
+            ->assertSee('data-section="staff-accounts"', false)
+            ->assertSee('data-icon="staff-accounts"', false)
+            ->assertSee('window.peopleSphereStaffAccounts =', false)
+            ->assertSee('Staff Account Holder')
+            ->assertSee('staff.account@example.com')
+            ->assertViewHas('staffAccounts', static fn ($accounts): bool =>
+                $accounts->contains(static fn (User $staff): bool => $staff->email === 'staff.account@example.com')
+            );
     }
 
     public function test_admin_can_create_an_employee_account_that_can_sign_in(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
+        $position = Position::query()->create(['name' => 'HR Officer']);
+        $payrollGroup = PayrollGroup::query()->where('name', 'Regular')->firstOrFail();
         $temporaryPassword = 'temporary-password';
 
         $this->actingAs($admin)
@@ -33,10 +56,18 @@ class AdminEmployeeAccountTest extends TestCase
 
         $response = $this->post(route('admin.employees.store', absolute: false), [
             'firstName' => 'Taylor',
+            'middleName' => 'Morgan',
             'lastName' => 'Employee',
             'employeeNo' => 'EMP-0033',
             'email' => 'taylor@example.com',
             'department' => 'CCS',
+            'position_id' => $position->id,
+            'payroll_group_id' => $payrollGroup->id,
+            'salary_rate' => '45000.00',
+            'hire_date' => '2025-01-15',
+            'contact_number' => '+639171234567',
+            'address' => '123 Example Street',
+            'gender' => 'Prefer not to say',
             'password' => $temporaryPassword,
             'password_confirmation' => $temporaryPassword,
             'role' => 'admin',
@@ -44,17 +75,27 @@ class AdminEmployeeAccountTest extends TestCase
 
         $response->assertRedirect(route('dashboard', absolute: false));
         $this->assertDatabaseHas('users', [
-            'name' => 'Taylor Employee',
+            'name' => 'Taylor Morgan Employee',
+            'first_name' => 'Taylor',
+            'middle_name' => 'Morgan',
+            'last_name' => 'Employee',
             'employee_number' => 'EMP-0033',
             'email' => 'taylor@example.com',
             'department' => 'CCS',
+            'position_id' => $position->id,
+            'payroll_group_id' => $payrollGroup->id,
+            'salary_rate' => '45000.00',
+            'salary_rate_basis' => 'monthly',
+            'contact_number' => '+639171234567',
+            'address' => '123 Example Street',
+            'gender' => 'Prefer not to say',
             'role' => 'employee',
         ]);
 
         $this->get(route('dashboard', absolute: false))
             ->assertOk()
             ->assertSee('window.peopleSphereEmployeeAccounts =', false)
-            ->assertSee('Taylor Employee')
+            ->assertSee('Taylor Morgan Employee')
             ->assertSee('taylor@example.com')
             ->assertSee('EMP-0033');
 
@@ -71,6 +112,9 @@ class AdminEmployeeAccountTest extends TestCase
             ->assertOk()
             ->assertSee('Department:')
             ->assertSee('CCS')
+            ->assertSee('₱45,000.00')
+            ->assertSee('HR Officer')
+            ->assertSee('Regular')
             ->assertSee('data-section="profile"', false)
             ->assertSee('data-section="roster"', false)
             ->assertSee('data-section="documents"', false)

@@ -1,11 +1,19 @@
 <?php
 
+use App\Http\Controllers\AdminAttendanceController;
+use App\Http\Controllers\AdminDepartmentController;
 use App\Http\Controllers\AdminEmployeeController;
 use App\Http\Controllers\AdminLeaveRequestController;
+use App\Http\Controllers\AdminOrganizationController;
+use App\Http\Controllers\AdminPayrollController;
 use App\Http\Controllers\AdminRosterController;
+use App\Http\Controllers\AdminWorkspaceController;
+use App\Http\Controllers\EmployeeAttendanceController;
 use App\Http\Controllers\EmployeeLeaveRequestController;
 use App\Http\Controllers\ProfileController;
-use App\Models\LeaveRequest;
+use App\Http\Controllers\StaffFinanceTransactionController;
+use App\Http\Controllers\StaffWorkspaceController;
+use App\Models\CompanyHoliday;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
@@ -15,40 +23,16 @@ Route::get('/', function () {
         return redirect()->route('login');
     }
 
-    return auth()->user()->role === 'employee'
-        ? redirect()->route('employee.workspace')
-        : redirect()->route('dashboard');
+    return match (auth()->user()->role) {
+        'employee' => redirect()->route('employee.workspace'),
+        'staff' => redirect()->route('staff.workspace'),
+        default => redirect()->route('dashboard'),
+    };
 })->name('home');
 
-Route::get('/dashboard', function () {
-    abort_unless(auth()->user()->role === 'admin', 403);
-
-    $employeeAccounts = User::query()
-        ->where('role', 'employee')
-        ->orderBy('name')
-        ->get(['id', 'name', 'email', 'employee_number', 'department'])
-        ->toArray();
-
-    $leaveRequests = LeaveRequest::query()
-        ->where('status', '!=', 'Draft')
-        ->with('user:id,name,department')
-        ->latest()
-        ->get()
-        ->map(static fn (LeaveRequest $leaveRequest): array => [
-            'id' => $leaveRequest->id,
-            'employeeId' => $leaveRequest->getAttribute('user_id'),
-            'name' => $leaveRequest->user->name,
-            'department' => $leaveRequest->user->department,
-            'type' => $leaveRequest->leave_type,
-            'startDate' => $leaveRequest->start_date->format('M j, Y'),
-            'endDate' => $leaveRequest->end_date->format('M j, Y'),
-            'days' => $leaveRequest->days_requested,
-            'status' => $leaveRequest->status,
-            'reason' => $leaveRequest->reason,
-        ]);
-
-    return view('welcome', compact('employeeAccounts', 'leaveRequests'));
-})->middleware(['auth', 'verified'])->name('dashboard');
+Route::get('/dashboard', [AdminWorkspaceController::class, 'index'])
+    ->middleware(['auth', 'verified'])
+    ->name('dashboard');
 
 Route::get('/employee', function () {
     abort_unless(auth()->user()->role === 'employee', 403);
@@ -110,7 +94,22 @@ Route::get('/employee', function () {
         })
         ->sortBy('date')
         ->values();
-    $upcomingHolidays = $holidayOccurrences->take(5)->values();
+    $companyHolidayOccurrences = CompanyHoliday::query()
+        ->whereDate('holiday_date', '>=', $today->toDateString())
+        ->orderBy('holiday_date')
+        ->get()
+        ->map(static fn (CompanyHoliday $holiday): array => [
+            'name' => $holiday->name,
+            'date' => $holiday->holiday_date->toDateString(),
+            'display_date' => $holiday->holiday_date->format('M j'),
+            'source' => 'Company',
+            'type' => $holiday->type,
+        ]);
+    $allUpcomingHolidays = $holidayOccurrences
+        ->concat($companyHolidayOccurrences)
+        ->sortBy('date')
+        ->values();
+    $upcomingHolidays = $allUpcomingHolidays->take(5)->values();
 
     $birthdayDates = [];
     for ($dayOffset = 0; $dayOffset <= 365; $dayOffset++) {
@@ -146,24 +145,65 @@ Route::get('/employee', function () {
         ->values();
     $upcomingBirthdays = $birthdayOccurrences->take(5)->values();
 
+    $shifts = $user->shifts()
+        ->with('attendanceRecord')
+        ->whereDate('shift_date', '>=', $today->toDateString())
+        ->orderBy('shift_date')
+        ->orderBy('start_time')
+        ->get();
+    $leaveRequests = $user->leaveRequests()->latest()->get();
+    $attendanceRecords = $user->attendanceRecords()
+        ->with('shift')
+        ->latest('attendance_date')
+        ->latest('id')
+        ->limit(30)
+        ->get();
+
     return view('employee.workspace', [
-        'leaveRequests' => $user->leaveRequests()->latest()->get(),
-        'shifts' => $user->shifts()
-            ->whereDate('shift_date', '>=', $today->toDateString())
-            ->orderBy('shift_date')
-            ->orderBy('start_time')
-            ->get(),
+        'leaveRequests' => $leaveRequests,
+        'dashboardLeaveRequests' => $leaveRequests->take(4),
+        'pendingLeaveCount' => $leaveRequests->where('status', 'Pending')->count(),
+        'draftLeaveCount' => $leaveRequests->where('status', 'Draft')->count(),
+        'shifts' => $shifts,
+        'todayShifts' => $shifts
+            ->filter(fn ($shift): bool => $shift->shift_date->toDateString() === $today->toDateString())
+            ->values(),
+        'attendanceRecords' => $attendanceRecords,
+        'attendanceCount' => $user->attendanceRecords()->count(),
+        'today' => $today,
         'upcomingHolidays' => $upcomingHolidays,
         'upcomingBirthdays' => $upcomingBirthdays,
         'calendarEvents' => [
-            'holidays' => $holidayOccurrences->pluck('date')->all(),
+            'holidays' => $allUpcomingHolidays->pluck('date')->unique()->values()->all(),
             'birthdays' => $birthdayOccurrences->pluck('date')->all(),
         ],
     ]);
 })->middleware('auth')->name('employee.workspace');
 
 Route::middleware('auth')->group(function () {
-    Route::get('/admin/roster', [AdminRosterController::class, 'calendar'])
+    Route::get('/staff/workspace/{section?}', [StaffWorkspaceController::class, 'index'])
+        ->name('staff.workspace');
+    Route::get('/staff/attendance/updates', [StaffWorkspaceController::class, 'attendanceUpdates'])
+        ->name('staff.attendance.updates');
+    Route::post('/staff/shift-schedules', [AdminRosterController::class, 'storeRecurring'])
+        ->name('staff.shift-schedules.store');
+    Route::post('/employee/attendance/{shift}/time-in', [EmployeeAttendanceController::class, 'timeIn'])
+        ->name('employee.attendance.time-in');
+    Route::post('/employee/attendance/{shift}/time-out', [EmployeeAttendanceController::class, 'timeOut'])
+        ->name('employee.attendance.time-out');
+    Route::post('/staff/finance-transactions', [StaffFinanceTransactionController::class, 'store'])
+        ->name('staff.finance-transactions.store');
+    Route::patch('/staff/finance-transactions/{financeTransaction}', [StaffFinanceTransactionController::class, 'update'])
+        ->name('staff.finance-transactions.update');
+    Route::delete('/staff/finance-transactions/{financeTransaction}', [StaffFinanceTransactionController::class, 'destroy'])
+        ->name('staff.finance-transactions.destroy');
+    Route::post('/staff/payroll', [AdminPayrollController::class, 'store'])
+        ->name('staff.payroll.store');
+    Route::patch('/staff/payroll/{payrollRecord}', [AdminPayrollController::class, 'update'])
+        ->name('staff.payroll.update');
+    Route::delete('/staff/payroll/{payrollRecord}', [AdminPayrollController::class, 'destroy'])
+        ->name('staff.payroll.destroy');
+    Route::get('/admin/roster', [AdminRosterController::class, 'index'])
         ->name('admin.roster.index');
     Route::get('/admin/roster/manage', [AdminRosterController::class, 'index'])
         ->name('admin.roster.manage');
@@ -171,6 +211,8 @@ Route::middleware('auth')->group(function () {
         ->name('admin.roster.calendar');
     Route::post('/admin/roster', [AdminRosterController::class, 'store'])
         ->name('admin.roster.store');
+    Route::post('/admin/roster/recurring', [AdminRosterController::class, 'storeRecurring'])
+        ->name('admin.roster.recurring');
     Route::patch('/admin/roster/{shift}', [AdminRosterController::class, 'update'])
         ->name('admin.roster.update');
     Route::delete('/admin/roster/{shift}', [AdminRosterController::class, 'destroy'])
@@ -181,6 +223,44 @@ Route::middleware('auth')->group(function () {
         ->name('admin.employees.store');
     Route::delete('/admin/employees/{employee}', [AdminEmployeeController::class, 'destroy'])
         ->name('admin.employees.destroy');
+    Route::post('/admin/attendance', [AdminAttendanceController::class, 'store'])
+        ->name('admin.attendance.store');
+    Route::patch('/admin/attendance/{attendanceRecord}', [AdminAttendanceController::class, 'update'])
+        ->name('admin.attendance.update');
+    Route::delete('/admin/attendance/{attendanceRecord}', [AdminAttendanceController::class, 'destroy'])
+        ->name('admin.attendance.destroy');
+    Route::post('/admin/departments', [AdminDepartmentController::class, 'store'])
+        ->name('admin.departments.store');
+    Route::patch('/admin/departments/{department}', [AdminDepartmentController::class, 'update'])
+        ->name('admin.departments.update');
+    Route::delete('/admin/departments/{department}', [AdminDepartmentController::class, 'destroy'])
+        ->name('admin.departments.destroy');
+    Route::get('/admin/organization', [AdminOrganizationController::class, 'index'])
+        ->name('admin.organization.index');
+    Route::post('/admin/positions', [AdminOrganizationController::class, 'storePosition'])
+        ->name('admin.positions.store');
+    Route::patch('/admin/positions/{position}', [AdminOrganizationController::class, 'updatePosition'])
+        ->name('admin.positions.update');
+    Route::delete('/admin/positions/{position}', [AdminOrganizationController::class, 'destroyPosition'])
+        ->name('admin.positions.destroy');
+    Route::post('/admin/payroll-groups', [AdminOrganizationController::class, 'storePayrollGroup'])
+        ->name('admin.payroll-groups.store');
+    Route::patch('/admin/payroll-groups/{payrollGroup}', [AdminOrganizationController::class, 'updatePayrollGroup'])
+        ->name('admin.payroll-groups.update');
+    Route::delete('/admin/payroll-groups/{payrollGroup}', [AdminOrganizationController::class, 'destroyPayrollGroup'])
+        ->name('admin.payroll-groups.destroy');
+    Route::post('/admin/company-holidays', [AdminOrganizationController::class, 'storeHoliday'])
+        ->name('admin.company-holidays.store');
+    Route::patch('/admin/company-holidays/{companyHoliday}', [AdminOrganizationController::class, 'updateHoliday'])
+        ->name('admin.company-holidays.update');
+    Route::delete('/admin/company-holidays/{companyHoliday}', [AdminOrganizationController::class, 'destroyHoliday'])
+        ->name('admin.company-holidays.destroy');
+    Route::post('/admin/payroll', [AdminPayrollController::class, 'store'])
+        ->name('admin.payroll.store');
+    Route::patch('/admin/payroll/{payrollRecord}', [AdminPayrollController::class, 'update'])
+        ->name('admin.payroll.update');
+    Route::delete('/admin/payroll/{payrollRecord}', [AdminPayrollController::class, 'destroy'])
+        ->name('admin.payroll.destroy');
     Route::post('/employee/leave-requests', [EmployeeLeaveRequestController::class, 'store'])
         ->name('employee.leave-requests.store');
     Route::patch('/admin/leave-requests/{leaveRequest}', [AdminLeaveRequestController::class, 'update'])

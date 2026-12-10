@@ -17,9 +17,22 @@ class AuthenticationTest extends TestCase
         $response->assertOk()
             ->assertSee('A calm home for')
             ->assertSee('Sign in to continue to your dashboard.')
-            ->assertSee('Need an account? Contact your administrator.')
+            ->assertSee('Register admin')
+        ->assertSee('Need an account?')
+        ->assertSee('Contact administrator')
+            ->assertSee('href="'.route('register').'"', false)
             ->assertDontSee('Create an account')
             ->assertSee('placeholder="you@gmail.com"', false);
+    }
+
+    public function test_login_screen_always_shows_admin_registration_button(): void
+    {
+        User::factory()->create(['role' => 'admin']);
+
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('Register admin')
+            ->assertSee('href="'.route('register').'"', false);
     }
 
     public function test_users_can_authenticate_using_the_login_screen(): void

@@ -10,14 +10,31 @@
         window.peopleSphereLeaveRequests = @js($leaveRequests);
         window.peopleSphereLeaveUpdateUrl = @js(route('admin.leave-requests.update', ['leaveRequest' => '__REQUEST_ID__'], absolute: false));
         window.peopleSphereEmployeeCreateUrl = @js(route('admin.employees.create', absolute: false));
+        window.peopleSphereEndpoints = @js([
+            'attendanceStore' => route('admin.attendance.store', absolute: false),
+            'attendanceUpdate' => route('admin.attendance.update', ['attendanceRecord' => '__RECORD_ID__'], absolute: false),
+            'attendanceDelete' => route('admin.attendance.destroy', ['attendanceRecord' => '__RECORD_ID__'], absolute: false),
+            'departmentStore' => route('admin.departments.store', absolute: false),
+            'departmentUpdate' => route('admin.departments.update', ['department' => '__DEPARTMENT_ID__'], absolute: false),
+            'departmentDelete' => route('admin.departments.destroy', ['department' => '__DEPARTMENT_ID__'], absolute: false),
+            'payrollStore' => route('admin.payroll.store', absolute: false),
+            'payrollUpdate' => route('admin.payroll.update', ['payrollRecord' => '__RECORD_ID__'], absolute: false),
+            'payrollDelete' => route('admin.payroll.destroy', ['payrollRecord' => '__RECORD_ID__'], absolute: false),
+        ]);
         window.peopleSphereEmployeeDeleteUrl = @js(route('admin.employees.destroy', ['employee' => '__EMPLOYEE_ID__'], absolute: false));
-        window.peopleSphereDepartments = @js(config('departments.list', []));
+        window.peopleSphereDepartments = @js($departments);
+        window.peopleSphereDepartmentStaffCandidates = @js($departmentStaffCandidates);
         window.peopleSphereEmployeeAccounts = @js($employeeAccounts);
+        window.peopleSphereStaffAccounts = @js($staffAccounts);
+        window.peopleSphereAttendanceRecords = @js($attendanceRecords);
+        window.peopleSpherePayrollRecords = @js($payrollRecords);
     </script>
     <script src="{{ asset('js/profile-menu.js') }}" defer></script>
+    <script src="{{ asset('js/count-up.js') }}?v={{ hash_file('sha256', public_path('js/count-up.js')) }}" defer></script>
+    <script src="{{ asset('js/pagination.js') }}?v={{ hash_file('sha256', public_path('js/pagination.js')) }}" defer></script>
     <script src="{{ asset('js/peoplesphere.js') }}?v={{ hash_file('sha256', public_path('js/peoplesphere.js')) }}" defer></script>
 </head>
-<body>
+<body class="admin-workspace-page">
 <div class="app">
     @include('partials.people-sidebar', ['workspaceBaseUrl' => '', 'activeSection' => 'dashboard'])
 
@@ -43,10 +60,10 @@
 
         <div id="workspaceContent">
         <section class="stats" aria-label="Workforce summary">
-            <article class="stat"><span class="stat-label">Total employees</span><strong class="stat-value" data-total-employee-count>32</strong></article>
-            <article class="stat present"><span class="stat-label">Present today</span><strong class="stat-value">24</strong></article>
-            <article class="stat leave"><span class="stat-label">On leave</span><strong class="stat-value">4</strong></article>
-            <article class="stat pending"><span class="stat-label">Pending leave requests</span><strong class="stat-value">3</strong></article>
+            <article class="stat"><span class="stat-label">Total employees</span><strong class="stat-value" data-total-employee-count data-dashboard-stat="employees">{{ $dashboardStats['employees'] }}</strong></article>
+            <article class="stat present"><span class="stat-label">Present today</span><strong class="stat-value" data-dashboard-stat="present">{{ $dashboardStats['present'] }}</strong></article>
+            <article class="stat leave"><span class="stat-label">On leave</span><strong class="stat-value" data-dashboard-stat="onLeave">{{ $dashboardStats['onLeave'] }}</strong></article>
+            <article class="stat pending"><span class="stat-label">Pending leave requests</span><strong class="stat-value" data-dashboard-stat="pending">{{ $dashboardStats['pending'] }}</strong></article>
         </section>
 
         <section class="grid">
@@ -74,27 +91,21 @@
             <article class="card">
                 <div class="card-heading"><h2>Pending leave requests</h2></div>
                 <div class="leave-list">
-                    <div class="leave">
-                        <div class="leave-avatar">MA</div>
-                        <div><div class="leave-name">Mary Faith Alicaway</div><div class="leave-detail">Vacation · Dec 15–19</div></div>
-                        <button class="review" type="button" data-request="Mary Faith Alicaway">Review</button>
-                    </div>
-                    <div class="leave">
-                        <div class="leave-avatar">NC</div>
-                        <div><div class="leave-name">Nathaniel Rolando Castellano</div><div class="leave-detail">Sick leave · Dec 9</div></div>
-                        <button class="review" type="button" data-request="Nathaniel Rolando Castellano">Review</button>
-                    </div>
-                    <div class="leave">
-                        <div class="leave-avatar">JL</div>
-                        <div><div class="leave-name">John Christian Lopez</div><div class="leave-detail">Personal · Dec 12</div></div>
-                        <button class="review" type="button" data-request="John Christian Lopez">Review</button>
-                    </div>
+                    @forelse ($leaveRequests->where('status', 'Pending')->take(3) as $request)
+                        <div class="leave">
+                            <div class="leave-avatar">{{ collect(preg_split('/\s+/', trim($request['name'])))->map(fn ($part) => strtoupper($part[0]))->take(2)->implode('') }}</div>
+                            <div><div class="leave-name">{{ $request['name'] }}</div><div class="leave-detail">{{ $request['type'] }} · {{ $request['startDate'] === $request['endDate'] ? $request['startDate'] : $request['startDate'].' – '.$request['endDate'] }}</div></div>
+                            <button class="review" type="button" data-request-id="{{ $request['id'] }}">Review</button>
+                        </div>
+                    @empty
+                        <p class="employee-home-empty">No pending leave requests.</p>
+                    @endforelse
                 </div>
             </article>
 
             <article class="card departments-card">
                 <div class="card-heading"><h2>Headcount by department</h2></div>
-                <div class="departments" data-dashboard-headcounts>
+                <div class="departments" data-dashboard-headcounts role="region" aria-label="Department headcount list" tabindex="0">
                     <div class="dept"><span class="dept-name">CCS</span><div class="track"><div class="fill" style="width:100%"></div></div><strong class="dept-count">6</strong></div>
                     <div class="dept"><span class="dept-name">NURSING</span><div class="track"><div class="fill" style="width:100%"></div></div><strong class="dept-count">6</strong></div>
                     <div class="dept"><span class="dept-name">CUSTOMS</span><div class="track"><div class="fill" style="width:83%"></div></div><strong class="dept-count">5</strong></div>

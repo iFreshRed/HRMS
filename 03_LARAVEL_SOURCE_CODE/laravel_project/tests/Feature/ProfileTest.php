@@ -53,6 +53,51 @@ class ProfileTest extends TestCase
         $this->assertNull($user->email_verified_at);
     }
 
+    public function test_employees_can_update_personal_details_without_changing_salary_or_department(): void
+    {
+        $user = User::factory()->create([
+            'role' => 'employee',
+            'name' => 'Old Employee Name',
+            'department' => 'CCS',
+            'salary_rate' => '52000.00',
+        ]);
+
+        $this->actingAs($user)
+            ->get('/profile')
+            ->assertOk()
+            ->assertSee('first_name')
+            ->assertSee('contact_number')
+            ->assertSee('address')
+            ->assertDontSee('name="salary_rate"', false);
+
+        $this->actingAs($user)
+            ->patch('/profile', [
+                'first_name' => 'Taylor',
+                'middle_name' => 'Morgan',
+                'last_name' => 'Employee',
+                'contact_number' => '+639171234567',
+                'address' => '123 Example Street',
+                'gender' => 'Prefer not to say',
+                'email' => 'taylor.employee@example.com',
+                'date_of_birth' => '1995-08-12',
+                'salary_rate' => '1.00',
+                'department' => 'Other department',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/profile');
+
+        $user->refresh();
+        $this->assertSame('Taylor Morgan Employee', $user->name);
+        $this->assertSame('Taylor', $user->first_name);
+        $this->assertSame('Morgan', $user->middle_name);
+        $this->assertSame('Employee', $user->last_name);
+        $this->assertSame('+639171234567', $user->contact_number);
+        $this->assertSame('123 Example Street', $user->address);
+        $this->assertSame('Prefer not to say', $user->gender);
+        $this->assertSame('CCS', $user->department);
+        $this->assertSame('52000.00', $user->salary_rate);
+    }
+
     public function test_profile_birthday_cannot_be_in_the_future(): void
     {
         $user = User::factory()->create();

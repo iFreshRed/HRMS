@@ -31,6 +31,30 @@ class ProfileController extends Controller
         unset($validated['profile_photo']);
 
         $user = $request->user();
+        if ($user->role === 'employee') {
+            $employeeDetails = array_intersect_key($validated, array_flip([
+                'first_name',
+                'middle_name',
+                'last_name',
+                'contact_number',
+                'address',
+                'gender',
+            ]));
+            unset(
+                $validated['first_name'],
+                $validated['middle_name'],
+                $validated['last_name'],
+                $validated['contact_number'],
+                $validated['address'],
+                $validated['gender'],
+            );
+            $validated['name'] = trim(implode(' ', array_filter([
+                $employeeDetails['first_name'] ?? null,
+                $employeeDetails['middle_name'] ?? null,
+                $employeeDetails['last_name'] ?? null,
+            ])));
+            $user->fill($employeeDetails);
+        }
         $user->fill($validated);
 
         if ($user->isDirty('email')) {
@@ -68,6 +92,11 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+        abort_if(
+            $user->role === 'staff' && $user->managedDepartment()->exists(),
+            403,
+            'Assign another staff account to this department before deleting your account.',
+        );
 
         Auth::logout();
 

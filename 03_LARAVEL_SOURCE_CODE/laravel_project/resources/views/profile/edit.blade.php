@@ -1,5 +1,8 @@
 @php
     $nameParts = array_values(array_filter(explode(' ', trim($user->name))));
+    $profileFirstName = $user->first_name ?: ($nameParts[0] ?? '');
+    $profileLastName = $user->last_name ?: (count($nameParts) > 1 ? $nameParts[count($nameParts) - 1] : '');
+    $profileMiddleName = $user->middle_name ?: (count($nameParts) > 2 ? implode(' ', array_slice($nameParts, 1, -1)) : '');
     $profileInitials = strtoupper(substr($nameParts[0] ?? 'U', 0, 1).substr($nameParts[1] ?? '', 0, 1));
     $isEmployee = $user->role === 'employee';
     $profileReturnUrl = $isEmployee ? route('employee.workspace', absolute: false).'#profile' : route('home');
@@ -46,7 +49,7 @@
             <div class="account-grid">
                 <section class="account-card">
                     <h2>Profile information</h2>
-                    <p class="account-description">Update the name and email address associated with your account.</p>
+                    <p class="account-description">Update your personal information and email address.</p>
 
                     @if (session('status') === 'profile-updated')
                         <p class="account-alert" role="status">Profile information saved.</p>
@@ -65,13 +68,49 @@
                             @enderror
                         </div>
 
-                        <div class="field">
-                            <label for="name">Name</label>
-                            <input id="name" name="name" type="text" value="{{ old('name', $user->name) }}" maxlength="255" autocomplete="name" required>
-                            @error('name')
-                                <p class="field-error">{{ $message }}</p>
-                            @enderror
-                        </div>
+                        @if ($isEmployee)
+                            <div class="field">
+                                <label for="first_name">First name</label>
+                                <input id="first_name" name="first_name" type="text" value="{{ old('first_name', $profileFirstName) }}" maxlength="120" autocomplete="given-name" required>
+                                @error('first_name') <p class="field-error">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="field">
+                                <label for="middle_name">Middle name</label>
+                                <input id="middle_name" name="middle_name" type="text" value="{{ old('middle_name', $profileMiddleName) }}" maxlength="120" autocomplete="additional-name">
+                                @error('middle_name') <p class="field-error">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="field">
+                                <label for="last_name">Last name</label>
+                                <input id="last_name" name="last_name" type="text" value="{{ old('last_name', $profileLastName) }}" maxlength="120" autocomplete="family-name">
+                                @error('last_name') <p class="field-error">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="field">
+                                <label for="contact_number">Contact number</label>
+                                <input id="contact_number" name="contact_number" type="tel" value="{{ old('contact_number', $user->contact_number) }}" maxlength="40" autocomplete="tel">
+                                @error('contact_number') <p class="field-error">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="field">
+                                <label for="gender">Gender</label>
+                                <select id="gender" name="gender">
+                                    <option value="">Select gender</option>
+                                    @foreach (['Female', 'Male', 'Other', 'Prefer not to say'] as $gender)
+                                        <option value="{{ $gender }}" @selected(old('gender', $user->gender) === $gender)>{{ $gender }}</option>
+                                    @endforeach
+                                </select>
+                                @error('gender') <p class="field-error">{{ $message }}</p> @enderror
+                            </div>
+                            <div class="field">
+                                <label for="address">Address</label>
+                                <textarea id="address" name="address" rows="3" maxlength="2000">{{ old('address', $user->address) }}</textarea>
+                                @error('address') <p class="field-error">{{ $message }}</p> @enderror
+                            </div>
+                        @else
+                            <div class="field">
+                                <label for="name">Name</label>
+                                <input id="name" name="name" type="text" value="{{ old('name', $user->name) }}" maxlength="255" autocomplete="name" required>
+                                @error('name') <p class="field-error">{{ $message }}</p> @enderror
+                            </div>
+                        @endif
 
                         <div class="field">
                             <label for="email">Email address</label>

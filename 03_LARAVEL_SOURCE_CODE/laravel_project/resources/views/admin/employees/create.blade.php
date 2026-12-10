@@ -38,6 +38,11 @@
                         @error('lastName') <p class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div class="employee-field">
+                        <label for="middleName">Middle name</label>
+                        <input id="middleName" name="middleName" type="text" value="{{ old('middleName') }}" placeholder="Enter middle name" autocomplete="additional-name" maxlength="120">
+                        @error('middleName') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="employee-field">
                         <label for="email">Email <span>*</span></label>
                         <input id="email" name="email" type="email" value="{{ old('email') }}" placeholder="name@company.com" autocomplete="email" maxlength="255" required>
                         @error('email') <p class="field-error">{{ $message }}</p> @enderror
@@ -50,12 +55,62 @@
                     <div class="employee-field">
                         <label for="department">Department <span>*</span></label>
                         <select id="department" name="department" required>
-                            <option value="" disabled @selected(! in_array(old('department'), $departments, true))>Select department</option>
+                            <option value="" disabled @selected(! in_array(old('department'), $departments->all(), true))>Select department</option>
                             @foreach ($departments as $department)
                                 <option value="{{ $department }}" @selected(old('department') === $department)>{{ $department }}</option>
                             @endforeach
                         </select>
                         @error('department') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="employee-field">
+                        <label for="position_id">Position</label>
+                        <select id="position_id" name="position_id">
+                            <option value="">Select position</option>
+                            @foreach ($positions as $position)
+                                <option value="{{ $position->id }}" @selected((string) old('position_id') === (string) $position->id)>{{ $position->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('position_id') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="employee-field">
+                        <label for="payroll_group_id">Payroll group</label>
+                        <select id="payroll_group_id" name="payroll_group_id">
+                            <option value="">Select payroll group</option>
+                            @foreach ($payrollGroups as $payrollGroup)
+                                <option value="{{ $payrollGroup->id }}" @selected((string) old('payroll_group_id') === (string) $payrollGroup->id)>{{ $payrollGroup->name }}</option>
+                            @endforeach
+                        </select>
+                        @error('payroll_group_id') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="employee-field">
+                        <label for="salary_rate">Monthly salary rate (PHP)</label>
+                        <input id="salary_rate" name="salary_rate" type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal" value="{{ old('salary_rate') }}" placeholder="0.00">
+                        @error('salary_rate') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="employee-field">
+                        <label for="hire_date">Hire date</label>
+                        <input id="hire_date" name="hire_date" type="date" value="{{ old('hire_date') }}">
+                        @error('hire_date') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="employee-field">
+                        <label for="contact_number">Contact number</label>
+                        <input id="contact_number" name="contact_number" type="tel" value="{{ old('contact_number') }}" maxlength="40" autocomplete="tel">
+                        @error('contact_number') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="employee-field">
+                        <label for="gender">Gender</label>
+                        <select id="gender" name="gender">
+                            <option value="">Select gender</option>
+                            @foreach (['Female', 'Male', 'Other', 'Prefer not to say'] as $gender)
+                                <option value="{{ $gender }}" @selected(old('gender') === $gender)>{{ $gender }}</option>
+                            @endforeach
+                        </select>
+                        @error('gender') <p class="field-error">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="employee-field">
+                        <label for="address">Address</label>
+                        <textarea id="address" name="address" rows="2" maxlength="2000" placeholder="Enter home address">{{ old('address') }}</textarea>
+                        @error('address') <p class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div class="employee-field">
                         <label for="password">Temporary password <span>*</span></label>

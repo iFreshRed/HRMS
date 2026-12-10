@@ -24,4 +24,13 @@ The test runner writes `report.html` in this directory. Do not commit credential
 
 ## Coverage and limitations
 
-The tests cover sign-in/out, access control, account-creation form validation, profile controls, roster pages, and the dashboard's reports presentation section. The reports section is currently a prototype; these checks do not prove report generation. The app does not yet provide database-backed attendance, payroll, report generation, department CRUD, or full employee CRUD. Those flows are recorded as open scope gaps in the project documentation rather than treated as passing tests.
+The browser tests cover successful and invalid login, logout, role restrictions, employee account creation, update and deletion, required-field validation, employee search and status filtering, profile controls, roster navigation, and report preview, printing, and CSV export.
+
+Laravel feature tests also exercise database-backed attendance, leave, shifts, departments, payroll, finance transactions, profile-photo uploads, and role permissions. They verify that three consecutive scheduled absences mark an active employee inactive, while a present day or approved leave breaks the streak. The reports are generated from saved application records; there is no separate report table. The Selenium photo test currently checks the PNG upload control, while the Laravel profile test verifies an actual upload.
+
+Run the browser suite only against a disposable database. Use the Laravel feature suite for isolated backend verification:
+
+```bash
+cd 03_LARAVEL_SOURCE_CODE/laravel_project
+php artisan test
+```

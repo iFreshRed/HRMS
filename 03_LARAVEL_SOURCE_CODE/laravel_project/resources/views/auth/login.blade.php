@@ -1,7 +1,10 @@
 <x-guest-layout>
     <x-auth-session-status class="login-status" :status="session('status')" />
 
-    <h1 class="auth-title">Welcome back</h1>
+    <div class="login-heading">
+        <h1 class="auth-title">Welcome back</h1>
+        <a class="auth-forgot login-register-link" href="{{ route('register') }}" aria-label="Register an admin account">Register admin</a>
+    </div>
     <p class="auth-intro">Sign in to continue to your dashboard.</p>
 
     <form class="auth-form" method="POST" action="{{ route('login') }}">
@@ -39,5 +42,8 @@
         <button class="primary login-submit" type="submit">Sign in</button>
     </form>
 
-    <p class="login-register">Need an account? Contact your administrator.</p>
+    <div class="login-account-contact">
+        <span>Need an account?</span>
+        <button type="button">Contact administrator</button>
+    </div>
 </x-guest-layout>
