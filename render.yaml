@@ -1,0 +1,62 @@
+services:
+  - type: web
+    name: peoplesphere-hrms
+    runtime: docker
+    rootDir: 03_LARAVEL_SOURCE_CODE/laravel_project
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    branch: main
+    region: singapore
+    plan: 0.5c-512mb
+    healthCheckPath: /up
+    preDeployCommand: php artisan migrate --force
+    disk:
+      name: employee-document-files
+      mountPath: /var/www/html/storage/app/private
+      sizeGB: 1
+    envVars:
+      - key: APP_NAME
+        value: PeopleSphere
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_KEY
+        sync: false
+      - key: APP_URL
+        value: https://peoplesphere-hrms.onrender.com
+      - key: ASSET_URL
+        value: https://peoplesphere-hrms.onrender.com
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: info
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL
+        fromDatabase:
+          name: peoplesphere-postgres
+          property: connectionString
+      - key: SESSION_DRIVER
+        value: database
+      - key: SESSION_ENCRYPT
+        value: "true"
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: CACHE_STORE
+        value: database
+      - key: QUEUE_CONNECTION
+        value: database
+      - key: FILESYSTEM_DISK
+        value: local
+      - key: EMPLOYEE_DOCUMENTS_DISK
+        value: local
+
+databases:
+  - name: peoplesphere-postgres
+    region: singapore
+    plan: 0.5c-1g
+    databaseName: peoplesphere
+    user: peoplesphere
+    diskSizeGB: 1
+    ipAllowList: []
