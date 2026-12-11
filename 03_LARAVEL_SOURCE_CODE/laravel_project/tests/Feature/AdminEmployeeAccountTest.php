@@ -289,6 +289,8 @@ class AdminEmployeeAccountTest extends TestCase
             ->assertSee('id="accountPositionDialog"', false)
             ->assertSee('data-open-account-reset', false)
             ->assertSee('data-open-position-edit', false)
+            ->assertSee('data-open-department-transfer', false)
+            ->assertSee('id="employeeDepartmentTransferDialog"', false)
             ->assertSee('data-open-payroll-group-edit', false)
             ->assertSee('Payroll group')
             ->assertSee('Regular')
@@ -396,6 +398,33 @@ class AdminEmployeeAccountTest extends TestCase
         $this->assertDatabaseHas('users', [
             'id' => $employee->id,
             'job_title' => 'Operations Coordinator',
+        ]);
+    }
+
+    public function test_admin_can_transfer_an_employee_to_another_active_department(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $employee = User::factory()->create([
+            'role' => 'employee',
+            'department' => 'CCS',
+        ]);
+        Department::query()->where('name', 'CCS')->update(['lead_name' => $employee->name]);
+
+        $this->actingAs($admin)
+            ->from(route('admin.account-management.index', absolute: false))
+            ->patch(route('employees.department.update', $employee, absolute: false), [
+                'department' => 'NURSING',
+            ])
+            ->assertRedirect(route('admin.account-management.index', absolute: false))
+            ->assertSessionHas('status', "{$employee->name} was transferred to NURSING.");
+
+        $this->assertDatabaseHas('users', [
+            'id' => $employee->id,
+            'department' => 'NURSING',
+        ]);
+        $this->assertDatabaseHas('departments', [
+            'name' => 'CCS',
+            'lead_name' => null,
         ]);
     }
 
@@ -560,6 +589,13 @@ class AdminEmployeeAccountTest extends TestCase
             ->assertOk()
             ->assertSee('Account Management')
             ->assertSee($employee->email);
+
+        $this->from(route('admin.account-management.index', absolute: false))
+            ->patch(route('employees.department.update', $employee, absolute: false), [
+                'department' => 'CCS',
+            ])
+            ->assertRedirect(route('admin.account-management.index', absolute: false))
+            ->assertSessionHas('status', "{$employee->name} was transferred to CCS.");
 
         $this->get(route('admin.account-management.employees.create', absolute: false))
             ->assertOk()

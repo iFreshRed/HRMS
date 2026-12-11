@@ -10,6 +10,7 @@ return [
     */
 
     'default' => env('FILESYSTEM_DISK', 'local'),
+    'employee_documents_disk' => env('EMPLOYEE_DOCUMENTS_DISK', 'local'),
 
     /*
     |--------------------------------------------------------------------------

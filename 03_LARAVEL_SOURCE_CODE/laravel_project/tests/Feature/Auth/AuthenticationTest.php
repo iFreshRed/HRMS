@@ -20,9 +20,15 @@ class AuthenticationTest extends TestCase
             ->assertSee('Register admin')
             ->assertSee('Need an account?')
             ->assertSee('Contact administrator')
+            ->assertSee('data-login-loading-screen', false)
+            ->assertSee('login-loading-spinner', false)
             ->assertSee('href="'.route('register').'"', false)
             ->assertDontSee('Create an account')
             ->assertSee('placeholder="you@gmail.com"', false);
+
+        $this->get(route('register', absolute: false))
+            ->assertOk()
+            ->assertDontSee('data-login-loading-screen', false);
     }
 
     public function test_login_screen_always_shows_admin_registration_button(): void
@@ -45,7 +51,13 @@ class AuthenticationTest extends TestCase
         ]);
 
         $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $response->assertRedirect(route('dashboard', absolute: false))
+            ->assertSessionHas('login_success', true);
+
+        $this->get(route('dashboard', absolute: false))
+            ->assertOk()
+            ->assertSee("You've successfully logged in", false)
+            ->assertSee('login-success-icon', false);
     }
 
     public function test_employee_statuses_are_reactivated_after_a_successful_sign_in(): void

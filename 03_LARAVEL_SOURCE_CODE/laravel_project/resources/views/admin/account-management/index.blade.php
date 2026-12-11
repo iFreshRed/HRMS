@@ -101,7 +101,7 @@
             </div>
 
             <div class="table-scroll">
-                <table class="data-table account-management-table">
+                <table class="data-table account-management-table employee-account-table">
                     <thead>
                     <tr>
                         <th>Employee</th>
@@ -156,14 +156,31 @@
                             </td>
                             <td data-label="Status"><span class="pill {{ $status === 'Inactive' ? 'gray' : '' }}">{{ $status }}</span></td>
                             <td class="account-management-actions" data-label="Actions">
-                                <button
-                                    class="account-reset-trigger"
-                                    type="button"
-                                    data-open-account-reset
-                                    data-employee-name="{{ $employee->name }}"
-                                    data-password-reset-url="{{ route('admin.account-management.employees.password.update', ['employee' => $employee->id], absolute: false) }}"
-                                    aria-haspopup="dialog"
-                                >Reset password</button>
+                                <div class="account-management-action-list">
+                                    <a
+                                        class="account-position-trigger"
+                                        href="{{ route('employees.documents.index', ['employee' => $employee->id], absolute: false) }}"
+                                        aria-label="Manage documents for {{ $employee->name }}"
+                                    >Documents</a>
+                                    <button
+                                        class="account-position-trigger"
+                                        type="button"
+                                        data-open-department-transfer
+                                        data-employee-id="{{ $employee->id }}"
+                                        data-employee-name="{{ $employee->name }}"
+                                        data-current-department="{{ $employee->department }}"
+                                        aria-haspopup="dialog"
+                                        aria-label="Transfer {{ $employee->name }} to another department"
+                                    >Transfer</button>
+                                    <button
+                                        class="account-reset-trigger"
+                                        type="button"
+                                        data-open-account-reset
+                                        data-employee-name="{{ $employee->name }}"
+                                        data-password-reset-url="{{ route('admin.account-management.employees.password.update', ['employee' => $employee->id], absolute: false) }}"
+                                        aria-haspopup="dialog"
+                                    >Reset password</button>
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -422,6 +439,8 @@
         </footer>
     </form>
 </dialog>
+<x-employee-department-transfer-dialog :departments="$transferDepartments" />
 <script src="{{ asset('js/account-management.js') }}?v={{ hash_file('sha256', public_path('js/account-management.js')) }}" defer></script>
+<script src="{{ asset('js/department-transfer.js') }}?v={{ hash_file('sha256', public_path('js/department-transfer.js')) }}" defer></script>
 </body>
 </html>

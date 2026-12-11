@@ -37,6 +37,7 @@ class AuthenticatedSessionController extends Controller
         }
 
         $request->session()->regenerate();
+        $request->session()->flash('login_success', true);
 
         if ($user->role === 'admin') {
             return redirect()->intended(route('dashboard', absolute: false));

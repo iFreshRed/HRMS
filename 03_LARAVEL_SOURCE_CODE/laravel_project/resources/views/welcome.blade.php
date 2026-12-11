@@ -37,6 +37,7 @@
     <script src="{{ asset('js/peoplesphere.js') }}?v={{ hash_file('sha256', public_path('js/peoplesphere.js')) }}" defer></script>
 </head>
 <body class="admin-workspace-page">
+<x-login-success-popup />
 <div class="app">
     @include('partials.people-sidebar', ['workspaceBaseUrl' => '', 'activeSection' => 'dashboard'])
 

@@ -45,6 +45,11 @@ class User extends Authenticatable
         return $this->hasMany(PayrollRecord::class);
     }
 
+    public function documents(): HasMany
+    {
+        return $this->hasMany(EmployeeDocument::class, 'employee_id');
+    }
+
     public function managedDepartment(): HasOne
     {
         return $this->hasOne(Department::class, 'staff_user_id');

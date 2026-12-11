@@ -293,6 +293,9 @@ class StaffWorkspaceController extends Controller
 
         return view('staff.workspace', [
             'department' => $department,
+            'transferDepartments' => $section === 'employees'
+                ? Department::query()->where('status', 'Active')->orderBy('name')->pluck('name')
+                : collect(),
             'section' => $section,
             'sectionTitle' => $sectionTitles[$section],
             'sectionDescription' => $sectionDescriptions[$section],

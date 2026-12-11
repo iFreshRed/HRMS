@@ -9,6 +9,7 @@ use App\Http\Controllers\AdminPayrollController;
 use App\Http\Controllers\AdminRosterController;
 use App\Http\Controllers\AdminWorkspaceController;
 use App\Http\Controllers\EmployeeAttendanceController;
+use App\Http\Controllers\EmployeeDocumentController;
 use App\Http\Controllers\EmployeeLeaveRequestController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StaffFinanceTransactionController;
@@ -77,6 +78,7 @@ Route::get('/employee', function () {
         ->latest('period_start')
         ->latest('id')
         ->get();
+    $employeeDocuments = $user->documents()->latest()->get();
 
     return view('employee.workspace', [
         'leaveRequests' => $leaveRequests,
@@ -89,6 +91,7 @@ Route::get('/employee', function () {
             ->values(),
         'attendanceRecords' => $attendanceRecords,
         'attendanceCount' => $user->attendanceRecords()->count(),
+        'employeeDocuments' => $employeeDocuments,
         'payslips' => $payslips,
         'today' => $today,
         'upcomingHolidays' => $upcomingHolidays,
@@ -101,6 +104,17 @@ Route::get('/employee', function () {
 })->middleware('auth')->name('employee.workspace');
 
 Route::middleware('auth')->group(function () {
+    Route::patch('/employees/{employee}/department', [AdminEmployeeController::class, 'transferDepartment'])
+        ->name('employees.department.update');
+    Route::get('/employees/{employee}/documents', [EmployeeDocumentController::class, 'index'])
+        ->name('employees.documents.index');
+    Route::post('/employees/{employee}/documents', [EmployeeDocumentController::class, 'store'])
+        ->name('employees.documents.store');
+    Route::get('/employee-documents/{document}/download', [EmployeeDocumentController::class, 'download'])
+        ->name('employee-documents.download');
+    Route::delete('/employee-documents/{document}', [EmployeeDocumentController::class, 'destroy'])
+        ->name('employee-documents.destroy');
+
     Route::get('/staff/workspace/{section?}', [StaffWorkspaceController::class, 'index'])
         ->name('staff.workspace');
     Route::get('/staff/attendance/updates', [StaffWorkspaceController::class, 'attendanceUpdates'])

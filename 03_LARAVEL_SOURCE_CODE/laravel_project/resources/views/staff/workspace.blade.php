@@ -87,8 +87,10 @@
     <script src="{{ asset('js/count-up.js') }}?v={{ hash_file('sha256', public_path('js/count-up.js')) }}" defer></script>
     <script src="{{ asset('js/pagination.js') }}?v={{ hash_file('sha256', public_path('js/pagination.js')) }}" defer></script>
     <script src="{{ asset('js/staff-workspace.js') }}?v={{ hash_file('sha256', public_path('js/staff-workspace.js')) }}" defer></script>
+    <script src="{{ asset('js/department-transfer.js') }}?v={{ hash_file('sha256', public_path('js/department-transfer.js')) }}" defer></script>
 </head>
 <body class="staff-workspace-page">
+<x-login-success-popup />
 <div class="app">
     @include('partials.people-sidebar', [
         'workspaceBaseUrl' => route('staff.workspace', absolute: false),
@@ -319,6 +321,9 @@
 
             @elseif ($section === 'employees')
             <section id="employees" class="employee-portal-card staff-data-section">
+                @if (session('status'))
+                    <p class="account-alert" role="status">{{ session('status') }}</p>
+                @endif
                 <p class="preview-eyebrow">{{ $department->name }}</p>
                 <h2>Department employees</h2>
                 <div class="workspace-filter-bar" data-workspace-filter="staffEmployeeRows">
@@ -341,18 +346,43 @@
                 </div>
                 <div class="staff-table-wrap">
                     <table class="staff-data-table">
-                        <thead><tr><th>Name</th><th>Employee ID</th><th>Position</th><th>Status</th></tr></thead>
+                        <thead><tr><th>Name</th><th>Employee ID</th><th>Position</th><th>Status</th><th>Actions</th></tr></thead>
                         <tbody id="staffEmployeeRows">
                         @forelse ($employees as $employee)
-                            <tr data-filter-row data-status="{{ strtolower($employee->employment_status ?: 'Active') }}"><td>{{ $employee->name }}</td><td>{{ $employee->employee_number ?: '—' }}</td><td>{{ $employee->positionTitle() }}</td><td>{{ $employee->employment_status ?: 'Active' }}</td></tr>
+                            <tr data-filter-row data-status="{{ strtolower($employee->employment_status ?: 'Active') }}">
+                                <td>{{ $employee->name }}</td>
+                                <td>{{ $employee->employee_number ?: '—' }}</td>
+                                <td>{{ $employee->positionTitle() }}</td>
+                                <td>{{ $employee->employment_status ?: 'Active' }}</td>
+                                <td>
+                                    <div class="account-management-action-list">
+                                        <a
+                                            class="account-position-trigger"
+                                            href="{{ route('employees.documents.index', ['employee' => $employee->id], absolute: false) }}"
+                                            aria-label="Manage documents for {{ $employee->name }}"
+                                        >Documents</a>
+                                        <button
+                                            class="account-position-trigger"
+                                            type="button"
+                                            data-open-department-transfer
+                                            data-employee-id="{{ $employee->id }}"
+                                            data-employee-name="{{ $employee->name }}"
+                                            data-current-department="{{ $department->name }}"
+                                            aria-haspopup="dialog"
+                                            aria-label="Transfer {{ $employee->name }} to another department"
+                                        >Transfer</button>
+                                    </div>
+                                </td>
+                            </tr>
                         @empty
-                            <tr data-filter-empty><td colspan="4">No department employees found.</td></tr>
+                            <tr data-filter-empty><td colspan="5">No department employees found.</td></tr>
                         @endforelse
-                        <tr data-filter-no-results hidden><td colspan="4">No employees match those filters.</td></tr>
+                        <tr data-filter-no-results hidden><td colspan="5">No employees match those filters.</td></tr>
                         </tbody>
                     </table>
                 </div>
             </section>
+            <x-employee-department-transfer-dialog :departments="$transferDepartments" />
 
             @elseif ($section === 'leave')
             <section id="leave" class="employee-portal-card staff-data-section">
@@ -773,7 +803,7 @@
 
                     <div class="staff-table-wrap">
                         <table class="staff-data-table" aria-label="Your paid payslips">
-                            <thead><tr><th>Employee</th><th>Pay period</th><th>Gross pay</th><th>Other deductions</th><th>PHIC</th><th>HDMF</th><th>Net pay</th><th>Status</th></tr></thead>
+                            <thead><tr><th>Employee</th><th>Pay period</th><th>Gross pay</th><th>Other deductions</th><th>PHIC</th><th>HDM</th><th>Net pay</th><th>Status</th></tr></thead>
                             <tbody>
                             @forelse ($payslips as $payslip)
                                 <tr>
@@ -799,7 +829,7 @@
                         <div>
                             <p class="preview-eyebrow">Accounting · Company-wide</p>
                             <h2>Payroll management</h2>
-                            <p class="employee-home-panel-note">Record gross pay and manually entered deductions, PHIC, and HDMF for each pay period. Net pay is calculated automatically.</p>
+                            <p class="employee-home-panel-note">Record gross pay and manually entered deductions, PHIC, and HDM for each pay period. Net pay is calculated automatically.</p>
                         </div>
                         <span class="staff-payroll-heading-badge"><span aria-hidden="true">₱</span> PHP payroll</span>
                     </div>
@@ -826,7 +856,7 @@
                         <label>Gross pay (PHP)<input type="number" name="basic_pay" min="0" max="9999999999.99" step="0.01" inputmode="decimal" required></label>
                         <label>Other deductions (PHP)<input type="number" name="deductions" min="0" max="9999999999.99" step="0.01" inputmode="decimal" value="0.00" required></label>
                         <label>PHIC (PHP)<input type="number" name="phic" min="0" max="9999999999.99" step="0.01" inputmode="decimal" value="0.00" required></label>
-                        <label>HDMF (PHP)<input type="number" name="hdmf" min="0" max="9999999999.99" step="0.01" inputmode="decimal" value="0.00" required></label>
+                        <label>HDM (PHP)<input type="number" name="hdmf" min="0" max="9999999999.99" step="0.01" inputmode="decimal" value="0.00" required></label>
                         <label>Status
                             <select name="status" required>
                                 <option value="Draft">Draft</option>
@@ -880,7 +910,7 @@
 
                     <div class="staff-table-wrap staff-payroll-table-wrap">
                         <table class="staff-data-table staff-payroll-table">
-                            <thead><tr><th>Employee</th><th>Pay period</th><th>Gross pay</th><th>Other deductions</th><th>PHIC</th><th>HDMF</th><th>Net pay</th><th>Status</th><th>Actions</th></tr></thead>
+                            <thead><tr><th>Employee</th><th>Pay period</th><th>Gross pay</th><th>Other deductions</th><th>PHIC</th><th>HDM</th><th>Net pay</th><th>Status</th><th>Actions</th></tr></thead>
                             <tbody id="staffPayrollRows">
                             @forelse ($payrollRecords as $payrollRecord)
                                 <tr data-filter-row data-employee-id="{{ $payrollRecord->user_id }}" data-period-start="{{ $payrollRecord->period_start->toDateString() }}" data-period-end="{{ $payrollRecord->period_end->toDateString() }}" data-status="{{ strtolower($payrollRecord->status) }}">

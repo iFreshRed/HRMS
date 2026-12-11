@@ -447,7 +447,7 @@ function payrollWorkspace() {
             }).join('')}</select>
             <select class="filter-select" data-filter="status" aria-label="Filter by payroll status"><option value="">All statuses</option><option>Paid</option><option>Draft</option></select>
         </div>
-        <div class="table-card payroll-table-card"><div class="table-footer"><span></span><div class="pagination" data-pagination></div></div><div class="table-scroll"><table class="data-table payroll-table"><thead><tr><th>Account</th><th>Pay period</th><th>Department</th><th>Payroll group</th><th>Gross pay</th><th>Other deductions</th><th>PHIC</th><th>HDMF</th><th>Net pay</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+        <div class="table-card payroll-table-card"><div class="table-footer"><span></span><div class="pagination" data-pagination></div></div><div class="table-scroll"><table class="data-table payroll-table"><thead><tr><th>Account</th><th>Pay period</th><th>Department</th><th>Payroll group</th><th>Gross pay</th><th>Other deductions</th><th>PHIC</th><th>HDM</th><th>Net pay</th><th>Status</th><th>Actions</th></tr></thead><tbody>
         ${payrollRows.length ? payrollRows.map((row, index) => `<tr data-searchable="${escapeHtml(`${row.name} ${row.department} ${row.payrollGroup || ''} ${row.status}`.toLowerCase())}" data-status="${escapeHtml(row.status)}" data-employee-id="${escapeHtml(row.employeeId)}" data-period="${escapeHtml(`${row.periodStart}|${row.periodEnd}`)}" data-net="${escapeHtml(row.net)}" data-deductions="${escapeHtml(String(payrollAmount(row.deductions) + payrollAmount(row.phic) + payrollAmount(row.hdmf)))}"><td>${personCell(row.name, row.initials, row.role === 'staff' ? 'Staff account' : 'Employee')}</td><td>${escapeHtml(formatDateValue(row.periodStart))} – ${escapeHtml(formatDateValue(row.periodEnd))}</td><td>${escapeHtml(row.department)}</td><td>${escapeHtml(row.payrollGroup || 'Not assigned')}</td><td>PHP ${escapeHtml(row.basic)}</td><td>PHP ${escapeHtml(row.deductions)}</td><td>PHP ${escapeHtml(row.phic)}</td><td>PHP ${escapeHtml(row.hdmf)}</td><td><strong>PHP ${escapeHtml(row.net)}</strong></td><td>${statusPill(row.status)}</td><td><button class="table-action" type="button" data-action="edit-payroll" data-index="${index}">Edit</button><button class="table-action" type="button" data-action="delete-payroll" data-index="${index}">Delete</button></td></tr>`).join('') : '<tr><td colspan="11">No payroll records have been saved.</td></tr>'}
         </tbody></table></div></div>`;
 }
@@ -457,7 +457,7 @@ function reportsWorkspace() {
         ['Employee masterlist', 'Every employee with department, position, contact details, hire date and status.'],
         ['Attendance summary', 'Days present, late and absent for each employee in the period.'],
         ['Leave summary', 'Approved, pending and rejected leave by type and employee.'],
-        ['Payroll summary', 'Gross pay, other deductions, PHIC, HDMF and net pay per pay period.'],
+        ['Payroll summary', 'Gross pay, other deductions, PHIC, HDM and net pay per pay period.'],
         ['Department headcount', 'Current employee count and department lead.'],
         ['New hires and exits', 'Who joined or left during the selected dates.']
     ];
@@ -639,7 +639,7 @@ function getReportData(name) {
             };
         case 'Payroll summary':
             return {
-                headers: ['Employee', 'Department', 'Period start', 'Period end', 'Gross pay', 'Other deductions', 'PHIC', 'HDMF', 'Net pay', 'Status'],
+                headers: ['Employee', 'Department', 'Period start', 'Period end', 'Gross pay', 'Other deductions', 'PHIC', 'HDM', 'Net pay', 'Status'],
                 rows: payrollRows.map(row => [row.name, row.department, row.periodStart, row.periodEnd, row.basic, row.deductions, row.phic, row.hdmf, row.net, row.status])
             };
         case 'Department headcount':
@@ -1257,7 +1257,7 @@ function openPayrollDialog(record = null) {
             <label class="field">Gross pay<input name="basic_pay" type="number" min="0" step="0.01" value="${escapeHtml(record?.basic || '')}" required></label>
             <label class="field">Other deductions<input name="deductions" type="number" min="0" step="0.01" value="${escapeHtml(record?.deductions || '0.00')}" required></label>
             <label class="field">PHIC<input name="phic" type="number" min="0" step="0.01" value="${escapeHtml(record?.phic || '0.00')}" required></label>
-            <label class="field">HDMF<input name="hdmf" type="number" min="0" step="0.01" value="${escapeHtml(record?.hdmf || '0.00')}" required></label>
+            <label class="field">HDM<input name="hdmf" type="number" min="0" step="0.01" value="${escapeHtml(record?.hdmf || '0.00')}" required></label>
             <label class="field full">Status<select name="status" required>${statusOptions}</select></label>
             <div class="modal-actions"><button class="secondary" type="button" data-close-admin-dialog>Cancel</button><button class="primary" type="submit">Save record</button></div>
         </form>

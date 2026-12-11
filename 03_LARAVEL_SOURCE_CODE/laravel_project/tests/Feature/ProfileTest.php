@@ -19,7 +19,7 @@ class ProfileTest extends TestCase
 
     public function test_profile_page_is_displayed(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'employee']);
 
         $response = $this
             ->actingAs($user)
@@ -34,6 +34,41 @@ class ProfileTest extends TestCase
             ->assertSee('Payroll group')
             ->assertSee('Address')
             ->assertSee(route('profile.edit', absolute: false), false);
+    }
+
+    public function test_admin_profile_hides_employee_workplace_and_payroll_details(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->get(route('profile.show', absolute: false))
+            ->assertOk()
+            ->assertDontSee('Employee ID')
+            ->assertDontSee('Department:')
+            ->assertDontSee('Position')
+            ->assertDontSee('Hire date')
+            ->assertDontSee('Payroll group')
+            ->assertDontSee('Monthly salary rate')
+            ->assertSee('Contact number')
+            ->assertSee('Gender')
+            ->assertSee('Address');
+    }
+
+    public function test_staff_and_employee_profiles_keep_workplace_and_payroll_details(): void
+    {
+        foreach (['staff', 'employee'] as $role) {
+            $user = User::factory()->create(['role' => $role]);
+
+            $this->actingAs($user)
+                ->get(route('profile.show', absolute: false))
+                ->assertOk()
+                ->assertSee('Employee ID')
+                ->assertSee('Department:')
+                ->assertSee('Position')
+                ->assertSee('Hire date')
+                ->assertSee('Payroll group')
+                ->assertSee('Monthly salary rate');
+        }
     }
 
     public function test_profile_page_displays_a_badge_for_each_account_role(): void

@@ -5,9 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>PeopleSphere - {{ request()->routeIs('login') ? 'Sign in' : 'Account' }}</title>
+    @if (request()->routeIs('login'))
+        <script>document.documentElement.classList.add('login-loading-enabled');</script>
+    @endif
     <link rel="stylesheet" href="{{ asset('css/peoplesphere.css') }}">
 </head>
 <body>
+    @if (request()->routeIs('login'))
+        <div class="login-loading-screen" data-login-loading-screen role="status" aria-label="Loading PeopleSphere">
+            <div class="login-loading-content">
+                <img class="login-loading-mark" src="{{ asset('assets/peoplesphere-mark.svg') }}" alt="">
+                <span>PeopleSphere</span>
+                <span class="login-loading-spinner" aria-hidden="true"></span>
+            </div>
+        </div>
+    @endif
+
     @if (request()->routeIs('login', 'register'))
         <main class="login-layout">
             <section class="login-brand-panel">
@@ -42,6 +55,22 @@
                 {{ $slot }}
             </section>
         </main>
+    @endif
+
+    @if (request()->routeIs('login'))
+        <script>
+            (() => {
+                const dismissLoadingScreen = () => window.setTimeout(() => {
+                    document.documentElement.classList.remove('login-loading-enabled');
+                }, 1000);
+
+                if (document.readyState === 'complete') {
+                    dismissLoadingScreen();
+                } else {
+                    window.addEventListener('load', dismissLoadingScreen, { once: true });
+                }
+            })();
+        </script>
     @endif
 </body>
 </html>

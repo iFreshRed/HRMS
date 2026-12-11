@@ -163,6 +163,8 @@ class DepartmentStaffWorkspaceTest extends TestCase
             ->assertSee('Department employees')
             ->assertSee('data-filter-submit', false)
             ->assertSee('data-filter-clear', false)
+            ->assertSee('data-open-department-transfer', false)
+            ->assertSee('data-employee-id="'.$employee->id.'"', false)
             ->assertSee($employee->name)
             ->assertDontSee($otherEmployee->name);
 
@@ -225,6 +227,41 @@ class DepartmentStaffWorkspaceTest extends TestCase
             ->assertJsonValidationErrors('user_id');
 
         $this->get(route('dashboard', absolute: false))->assertForbidden();
+    }
+
+    public function test_staff_can_transfer_only_employees_in_their_assigned_department(): void
+    {
+        $staff = $this->createStaffFor('CCS');
+        $employee = User::factory()->create([
+            'role' => 'employee',
+            'department' => 'CCS',
+        ]);
+        $otherEmployee = User::factory()->create([
+            'role' => 'employee',
+            'department' => 'NURSING',
+        ]);
+
+        $this->actingAs($staff)
+            ->from(route('staff.workspace', ['section' => 'employees'], absolute: false))
+            ->patch(route('employees.department.update', $employee, absolute: false), [
+                'department' => 'NURSING',
+            ])
+            ->assertRedirect(route('staff.workspace', ['section' => 'employees'], absolute: false))
+            ->assertSessionHas('status', "{$employee->name} was transferred to NURSING.");
+
+        $this->assertDatabaseHas('users', [
+            'id' => $employee->id,
+            'department' => 'NURSING',
+        ]);
+
+        $this->patch(route('employees.department.update', $otherEmployee, absolute: false), [
+            'department' => 'CCS',
+        ])->assertNotFound();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $otherEmployee->id,
+            'department' => 'NURSING',
+        ]);
     }
 
     public function test_staff_reports_show_only_data_for_the_assigned_department(): void

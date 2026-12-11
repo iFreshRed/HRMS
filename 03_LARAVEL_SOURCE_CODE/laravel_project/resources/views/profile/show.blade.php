@@ -2,6 +2,7 @@
     $nameParts = array_values(array_filter(explode(' ', trim($user->name))));
     $profileInitials = strtoupper(substr($nameParts[0] ?? 'U', 0, 1));
     $isEmployee = $user->role === 'employee';
+    $isAdmin = $user->role === 'admin';
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -134,16 +135,18 @@
                 <div class="profile-details-heading">
                     <div>
                         <p class="preview-eyebrow">Account details</p>
-                        <h3>Workplace &amp; personal information</h3>
+                        <h3>{{ $isAdmin ? 'Personal information' : 'Workplace & personal information' }}</h3>
                     </div>
                 </div>
-                <div class="employee-profile-details">
-                    <div><span>Employee ID</span><strong>{{ $user->employee_number ?: 'Not assigned' }}</strong></div>
-                    <div><span>Department:</span><strong>{{ $user->department ?: 'Not assigned' }}</strong></div>
-                    <div><span>Position</span><strong>{{ $user->position?->name ?: $user->job_title ?: 'Not specified' }}</strong></div>
-                    <div><span>Hire date</span><strong>{{ $user->hire_date?->format('M j, Y') ?? 'Not recorded' }}</strong></div>
-                    <div><span>Payroll group</span><strong>{{ $user->payrollGroup?->name ?? 'Not assigned' }}</strong></div>
-                    <div><span>Monthly salary rate</span><strong>{{ $user->salary_rate !== null ? '₱'.number_format((float) $user->salary_rate, 2) : 'Not recorded' }}</strong></div>
+                <div class="employee-profile-details {{ $isAdmin ? 'admin-profile-details' : '' }}">
+                    @unless ($isAdmin)
+                        <div><span>Employee ID</span><strong>{{ $user->employee_number ?: 'Not assigned' }}</strong></div>
+                        <div><span>Department:</span><strong>{{ $user->department ?: 'Not assigned' }}</strong></div>
+                        <div><span>Position</span><strong>{{ $user->position?->name ?: $user->job_title ?: 'Not specified' }}</strong></div>
+                        <div><span>Hire date</span><strong>{{ $user->hire_date?->format('M j, Y') ?? 'Not recorded' }}</strong></div>
+                        <div><span>Payroll group</span><strong>{{ $user->payrollGroup?->name ?? 'Not assigned' }}</strong></div>
+                        <div><span>Monthly salary rate</span><strong>{{ $user->salary_rate !== null ? '₱'.number_format((float) $user->salary_rate, 2) : 'Not recorded' }}</strong></div>
+                    @endunless
                     <div><span>Contact number</span><strong>{{ $user->contact_number ?: 'Not provided' }}</strong></div>
                     <div><span>Gender</span><strong>{{ $user->gender ?: 'Not provided' }}</strong></div>
                     <div class="employee-profile-address"><span>Address</span><strong>{{ $user->address ?: 'Not provided' }}</strong></div>

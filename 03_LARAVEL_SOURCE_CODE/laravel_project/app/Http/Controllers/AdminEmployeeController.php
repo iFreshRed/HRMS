@@ -83,6 +83,7 @@ class AdminEmployeeController extends Controller
             'accountSummary' => $accountSummary,
             'workspaceDepartment' => $workspaceDepartment,
             'departments' => Department::query()->orderBy('name')->pluck('name'),
+            'transferDepartments' => Department::query()->where('status', 'Active')->orderBy('name')->pluck('name'),
             'payrollGroups' => PayrollGroup::query()->orderBy('name')->get(['id', 'name']),
             'filters' => [
                 'search' => $search,
@@ -228,6 +229,57 @@ class AdminEmployeeController extends Controller
         return redirect()
             ->route('admin.account-management.index')
             ->with('status', "Position updated for {$employeeName}.");
+    }
+
+    public function transferDepartment(Request $request, User $employee): RedirectResponse
+    {
+        $actor = $request->user();
+        abort_unless(\in_array($actor->role, ['admin', 'staff'], true), 403);
+        abort_unless($employee->role === 'employee', 404);
+
+        $managedDepartment = $actor->role === 'staff'
+            ? Department::query()->where('staff_user_id', $actor->getKey())->first()
+            : null;
+        if ($actor->role === 'staff') {
+            abort_unless($managedDepartment !== null, 403);
+
+            $managedDepartmentName = (string) $managedDepartment->getAttribute('name');
+            $managedDepartmentCode = (string) $managedDepartment->getAttribute('code');
+            $isHumanResourcesStaff = mb_strtolower(trim($managedDepartmentName)) === 'human resources'
+                || mb_strtolower(trim($managedDepartmentCode)) === 'hr';
+            if (! $isHumanResourcesStaff) {
+                abort_unless($employee->getAttribute('department') === $managedDepartmentName, 404);
+            }
+        }
+
+        $currentDepartment = $employee->getAttribute('department');
+        $validated = $request->validate([
+            'department' => [
+                'required',
+                'string',
+                'max:80',
+                Rule::exists('departments', 'name')->where('status', 'Active'),
+                Rule::notIn([$currentDepartment]),
+            ],
+        ], [
+            'department.exists' => 'Choose an active department.',
+            'department.not_in' => 'Choose a department other than the employee’s current department.',
+        ]);
+
+        $employeeName = (string) $employee->getAttribute('name');
+        DB::transaction(function () use ($employee, $employeeName, $currentDepartment, $validated): void {
+            if ($currentDepartment) {
+                Department::query()
+                    ->where('name', $currentDepartment)
+                    ->where('lead_name', $employeeName)
+                    ->update(['lead_name' => null, 'updated_at' => now()]);
+            }
+
+            $employee->update(['department' => $validated['department']]);
+        });
+
+        return redirect()->back()
+            ->with('status', "{$employeeName} was transferred to {$validated['department']}.");
     }
 
     public function updatePayrollGroup(Request $request, User $account): RedirectResponse

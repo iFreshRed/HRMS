@@ -20,6 +20,7 @@
     <script src="{{ asset('js/employee-workspace.js') }}?v={{ hash_file('sha256', public_path('js/employee-workspace.js')) }}" defer></script>
 </head>
 <body class="employee-workspace-page" data-initial-section="{{ $errors->any() ? 'leave-request' : 'dashboard' }}">
+<x-login-success-popup />
 <div class="app">
     @include('partials.people-sidebar', [
         'workspaceBaseUrl' => route('employee.workspace', absolute: false),
@@ -320,10 +321,36 @@
                 <article class="employee-portal-card">
                     <p class="preview-eyebrow">My files</p>
                     <h2>Documents</h2>
-                    <div class="employee-portal-empty">
-                        <strong>No documents available yet</strong>
-                        <p>Documents shared with you will appear here.</p>
-                    </div>
+                    @if ($employeeDocuments->isEmpty())
+                        <div class="employee-portal-empty">
+                            <strong>No documents available yet</strong>
+                            <p>Documents shared with you will appear here.</p>
+                        </div>
+                    @else
+                        <div class="staff-table-wrap">
+                            <table class="staff-data-table employee-document-table">
+                                <thead>
+                                <tr><th>Title</th><th>Category</th><th>File name</th><th>Uploaded</th><th>Action</th></tr>
+                                </thead>
+                                <tbody>
+                                @foreach ($employeeDocuments as $document)
+                                    <tr>
+                                        <td>{{ $document->title }}</td>
+                                        <td>{{ $document->category ?: '—' }}</td>
+                                        <td>{{ $document->original_name }}</td>
+                                        <td><time datetime="{{ $document->created_at->toIso8601String() }}">{{ $document->created_at->format('M j, Y') }}</time></td>
+                                        <td>
+                                            <a
+                                                class="account-position-trigger"
+                                                href="{{ route('employee-documents.download', ['document' => $document->id], absolute: false) }}"
+                                            >Download</a>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @endif
                 </article>
             </section>
 
@@ -334,7 +361,7 @@
                     <p class="employee-home-panel-note">Only finalized payslips for your employee account are shown here.</p>
                     <div class="staff-table-wrap">
                         <table class="staff-data-table" aria-label="Your paid payslips">
-                            <thead><tr><th>Employee</th><th>Pay period</th><th>Gross pay</th><th>Other deductions</th><th>PHIC</th><th>HDMF</th><th>Net pay</th><th>Status</th></tr></thead>
+                            <thead><tr><th>Employee</th><th>Pay period</th><th>Gross pay</th><th>Other deductions</th><th>PHIC</th><th>HDM</th><th>Net pay</th><th>Status</th></tr></thead>
                             <tbody>
                             @forelse ($payslips as $payslip)
                                 <tr>
