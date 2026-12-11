@@ -13,8 +13,7 @@ use App\Http\Controllers\EmployeeLeaveRequestController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\StaffFinanceTransactionController;
 use App\Http\Controllers\StaffWorkspaceController;
-use App\Models\CompanyHoliday;
-use App\Models\User;
+use App\Services\CalendarDataService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
 
@@ -34,115 +33,30 @@ Route::get('/dashboard', [AdminWorkspaceController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dashboard');
 
+Route::middleware('auth')->prefix('admin/account-management')->name('admin.account-management.')->group(function () {
+    Route::get('/', [AdminEmployeeController::class, 'index'])
+        ->name('index');
+    Route::get('/employees/create', [AdminEmployeeController::class, 'create'])
+        ->name('employees.create');
+    Route::post('/employees', [AdminEmployeeController::class, 'store'])
+        ->name('employees.store');
+    Route::patch('/employees/{employee}/password', [AdminEmployeeController::class, 'resetPassword'])
+        ->name('employees.password.update');
+    Route::patch('/employees/{employee}/position', [AdminEmployeeController::class, 'updatePosition'])
+        ->name('employees.position.update');
+    Route::patch('/accounts/{account}/payroll-group', [AdminEmployeeController::class, 'updatePayrollGroup'])
+        ->name('accounts.payroll-group.update');
+});
+
 Route::get('/employee', function () {
     abort_unless(auth()->user()->role === 'employee', 403);
 
     $user = auth()->user();
     $today = Carbon::today('Asia/Manila');
-    $easterSunday = static function (int $year): Carbon {
-        $a = $year % 19;
-        $b = intdiv($year, 100);
-        $c = $year % 100;
-        $d = intdiv($b, 4);
-        $e = $b % 4;
-        $f = intdiv($b + 8, 25);
-        $g = intdiv($b - $f + 1, 3);
-        $h = (19 * $a + $b - $d - $g + 15) % 30;
-        $i = intdiv($c, 4);
-        $k = $c % 4;
-        $l = (32 + 2 * $e + 2 * $i - $h - $k) % 7;
-        $m = intdiv($a + 11 * $h + 22 * $l, 451);
-        $dateOffset = $h + $l - 7 * $m + 114;
-
-        return Carbon::create($year, intdiv($dateOffset, 31), $dateOffset % 31 + 1, 0, 0, 0, 'Asia/Manila');
-    };
-    $holidayDate = static function (array $holiday, int $year) use ($easterSunday): Carbon {
-        if (($holiday['rule'] ?? null) === 'last_monday_august') {
-            $date = Carbon::create($year, 8, 31, 0, 0, 0, 'Asia/Manila');
-
-            while ($date->dayOfWeek !== Carbon::MONDAY) {
-                $date->subDay();
-            }
-
-            return $date;
-        }
-
-        if (($holiday['rule'] ?? null) === 'maundy_thursday') {
-            return $easterSunday($year)->subDays(3);
-        }
-
-        if (($holiday['rule'] ?? null) === 'good_friday') {
-            return $easterSunday($year)->subDays(2);
-        }
-
-        return Carbon::create($year, $holiday['month'], $holiday['day'], 0, 0, 0, 'Asia/Manila');
-    };
-
-    $holidayOccurrences = collect(config('holidays.philippines', []))
-        ->map(function (array $holiday) use ($today, $holidayDate): array {
-            $date = $holidayDate($holiday, $today->year);
-
-            if ($date->lt($today)) {
-                $date = $holidayDate($holiday, $today->year + 1);
-            }
-
-            return [
-                'name' => $holiday['name'],
-                'date' => $date->toDateString(),
-                'display_date' => $date->format('M j'),
-            ];
-        })
-        ->sortBy('date')
-        ->values();
-    $companyHolidayOccurrences = CompanyHoliday::query()
-        ->whereDate('holiday_date', '>=', $today->toDateString())
-        ->orderBy('holiday_date')
-        ->get()
-        ->map(static fn (CompanyHoliday $holiday): array => [
-            'name' => $holiday->name,
-            'date' => $holiday->holiday_date->toDateString(),
-            'display_date' => $holiday->holiday_date->format('M j'),
-            'source' => 'Company',
-            'type' => $holiday->type,
-        ]);
-    $allUpcomingHolidays = $holidayOccurrences
-        ->concat($companyHolidayOccurrences)
-        ->sortBy('date')
-        ->values();
+    $calendarData = app(CalendarDataService::class);
+    $allUpcomingHolidays = $calendarData->upcomingHolidays($today);
     $upcomingHolidays = $allUpcomingHolidays->take(5)->values();
-
-    $birthdayDates = [];
-    for ($dayOffset = 0; $dayOffset <= 365; $dayOffset++) {
-        $date = $today->copy()->addDays($dayOffset);
-        $monthAndDay = $date->format('m-d');
-
-        if (! array_key_exists($monthAndDay, $birthdayDates)) {
-            $birthdayDates[$monthAndDay] = $date;
-        }
-    }
-
-    $birthdayOccurrences = User::query()
-        ->where('role', 'employee')
-        ->where('id', '!=', $user->id)
-        ->whereNotNull('date_of_birth')
-        ->get(['id', 'name', 'date_of_birth'])
-        ->map(function (User $coworker) use ($birthdayDates): ?array {
-            $birthday = $birthdayDates[$coworker->date_of_birth->format('m-d')] ?? null;
-
-            if (! $birthday) {
-                return null;
-            }
-
-            return [
-                'name' => $coworker->name,
-                'date' => $birthday->toDateString(),
-                'display_date' => $coworker->date_of_birth->format('M j'),
-                'tooltip_date' => $coworker->date_of_birth->format('F j'),
-            ];
-        })
-        ->filter()
-        ->sortBy('date')
-        ->values();
+    $birthdayOccurrences = $calendarData->employeeBirthdays($user, $today);
     $upcomingBirthdays = $birthdayOccurrences->take(5)->values();
 
     $shifts = $user->shifts()
@@ -158,6 +72,11 @@ Route::get('/employee', function () {
         ->latest('id')
         ->limit(30)
         ->get();
+    $payslips = $user->payrollRecords()
+        ->where('status', 'Paid')
+        ->latest('period_start')
+        ->latest('id')
+        ->get();
 
     return view('employee.workspace', [
         'leaveRequests' => $leaveRequests,
@@ -170,6 +89,7 @@ Route::get('/employee', function () {
             ->values(),
         'attendanceRecords' => $attendanceRecords,
         'attendanceCount' => $user->attendanceRecords()->count(),
+        'payslips' => $payslips,
         'today' => $today,
         'upcomingHolidays' => $upcomingHolidays,
         'upcomingBirthdays' => $upcomingBirthdays,
@@ -227,6 +147,8 @@ Route::middleware('auth')->group(function () {
         ->name('admin.employees.destroy');
     Route::post('/admin/attendance', [AdminAttendanceController::class, 'store'])
         ->name('admin.attendance.store');
+    Route::get('/admin/attendance/updates', [AdminAttendanceController::class, 'index'])
+        ->name('admin.attendance.updates');
     Route::patch('/admin/attendance/{attendanceRecord}', [AdminAttendanceController::class, 'update'])
         ->name('admin.attendance.update');
     Route::delete('/admin/attendance/{attendanceRecord}', [AdminAttendanceController::class, 'destroy'])
@@ -239,6 +161,8 @@ Route::middleware('auth')->group(function () {
         ->name('admin.departments.destroy');
     Route::get('/admin/organization', [AdminOrganizationController::class, 'index'])
         ->name('admin.organization.index');
+    Route::patch('/admin/payroll-setup/accounts/{account}', [AdminPayrollController::class, 'updateAccountSetup'])
+        ->name('admin.payroll-setup.accounts.update');
     Route::post('/admin/positions', [AdminOrganizationController::class, 'storePosition'])
         ->name('admin.positions.store');
     Route::patch('/admin/positions/{position}', [AdminOrganizationController::class, 'updatePosition'])
@@ -267,7 +191,17 @@ Route::middleware('auth')->group(function () {
         ->name('employee.leave-requests.store');
     Route::patch('/admin/leave-requests/{leaveRequest}', [AdminLeaveRequestController::class, 'update'])
         ->name('admin.leave-requests.update');
-    Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
+    Route::patch('/profile/notifications/read-all', [ProfileController::class, 'markAllNotificationsRead'])
+        ->name('profile.notifications.read-all');
+    Route::patch('/profile/notifications/{notification}/read', [ProfileController::class, 'markNotificationRead'])
+        ->whereUuid('notification')
+        ->name('profile.notifications.read');
+    Route::get('/profile/edit', [ProfileController::class, 'edit'])->name('profile.edit');
+    Route::post('/profile/remembered-birthdays', [ProfileController::class, 'storeRememberedBirthday'])
+        ->name('profile.remembered-birthdays.store');
+    Route::delete('/profile/remembered-birthdays/{rememberedBirthday}', [ProfileController::class, 'destroyRememberedBirthday'])
+        ->name('profile.remembered-birthdays.destroy');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('/profile/secondary-email/verification', [ProfileController::class, 'resendSecondaryEmailVerification'])
         ->name('profile.secondary-email.verification.send');

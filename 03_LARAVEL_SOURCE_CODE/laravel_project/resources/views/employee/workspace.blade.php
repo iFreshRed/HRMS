@@ -14,6 +14,7 @@
     </script>
     <script>window.employeeCalendarEvents = @js($calendarEvents);</script>
     <script src="{{ asset('js/profile-menu.js') }}" defer></script>
+    <script src="{{ asset('js/month-calendar.js') }}?v={{ hash_file('sha256', public_path('js/month-calendar.js')) }}" defer></script>
     <script src="{{ asset('js/workspace-filters.js') }}" defer></script>
     <script src="{{ asset('js/count-up.js') }}?v={{ hash_file('sha256', public_path('js/count-up.js')) }}" defer></script>
     <script src="{{ asset('js/employee-workspace.js') }}?v={{ hash_file('sha256', public_path('js/employee-workspace.js')) }}" defer></script>
@@ -161,43 +162,6 @@
                 </div>
             </section>
 
-            <section class="employee-portal-section" id="profile" data-employee-section="profile" hidden>
-                <article class="employee-portal-card">
-                    <div class="employee-account-heading">
-                        <div><p class="preview-eyebrow">Your account</p><h2>Profile information</h2></div>
-                        <a class="secondary employee-profile-edit" href="{{ route('profile.edit') }}">Edit profile</a>
-                    </div>
-                    <div class="employee-account-summary">
-                        <span class="employee-account-avatar" aria-hidden="true">{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
-                        <div class="employee-account-identity">
-                            <h2>
-                                <span class="employee-account-name-birthday" tabindex="0" aria-describedby="employeeBirthdayTooltip">
-                                    {{ auth()->user()->name }}
-                                    <span class="employee-account-birthday-bubble" id="employeeBirthdayTooltip" role="tooltip">
-                                        {{ auth()->user()->date_of_birth?->format('F j') ?? 'Add your birthday in Edit profile' }}
-                                    </span>
-                                </span>
-                            </h2>
-                            <p>{{ auth()->user()->email }}</p>
-                        </div>
-                        <span class="employee-email-status {{ auth()->user()->hasVerifiedEmail() ? 'verified' : 'unverified' }}" role="status">
-                            {{ auth()->user()->hasVerifiedEmail() ? 'Email verified' : 'Email not verified' }}
-                        </span>
-                    </div>
-                    <div class="employee-profile-details">
-                        <div><span>Employee ID</span><strong>{{ auth()->user()->employee_number ?: 'Not assigned' }}</strong></div>
-                        <div><span>Department:</span><strong>{{ auth()->user()->department ?: 'Not assigned' }}</strong></div>
-                        <div><span>Position</span><strong>{{ auth()->user()->position?->name ?: auth()->user()->job_title ?: 'Not specified' }}</strong></div>
-                        <div><span>Hire date</span><strong>{{ auth()->user()->hire_date?->format('M j, Y') ?? 'Not recorded' }}</strong></div>
-                        <div><span>Payroll group</span><strong>{{ auth()->user()->payrollGroup?->name ?? 'Not assigned' }}</strong></div>
-                        <div><span>Monthly salary rate</span><strong>{{ auth()->user()->salary_rate !== null ? '₱'.number_format((float) auth()->user()->salary_rate, 2) : 'Not recorded' }}</strong></div>
-                        <div><span>Contact number</span><strong>{{ auth()->user()->contact_number ?: 'Not provided' }}</strong></div>
-                        <div><span>Gender</span><strong>{{ auth()->user()->gender ?: 'Not provided' }}</strong></div>
-                        <div class="employee-profile-address"><span>Address</span><strong>{{ auth()->user()->address ?: 'Not provided' }}</strong></div>
-                    </div>
-                </article>
-            </section>
-
             <section class="employee-portal-section" id="roster" data-employee-section="roster" hidden>
                 <article class="employee-portal-card">
                     <p class="preview-eyebrow">My schedule</p>
@@ -221,8 +185,9 @@
                                 <span>To</span>
                                 <input type="date" data-filter-date-to aria-label="Filter shifts to date">
                             </label>
+                            <button class="primary workspace-filter-submit" type="button" data-filter-submit>Search</button>
                             <span class="workspace-filter-count" data-filter-count aria-live="polite"></span>
-                            <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear filters</button>
+                            <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear</button>
                         </div>
                         <div class="employee-roster-list" id="employeeRosterList">
                             @foreach ($shifts as $shift)
@@ -245,8 +210,28 @@
 
             <section class="employee-portal-section" id="attendance" data-employee-section="attendance" hidden>
                 <article class="employee-portal-card">
-                    <p class="preview-eyebrow">Time records</p>
-                    <h2>Attendance</h2>
+                    @php($attendanceClockNow = \Illuminate\Support\Carbon::now('Asia/Manila'))
+                    <div class="employee-attendance-heading">
+                        <div>
+                            <p class="preview-eyebrow">Time records</p>
+                            <h2>Attendance</h2>
+                        </div>
+                        <div class="employee-attendance-clock" aria-label="Current time in Philippine Standard Time">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                <circle cx="12" cy="12" r="9"></circle>
+                                <path d="M12 7v5l3 2"></path>
+                            </svg>
+                            <div>
+                                <time
+                                    data-attendance-clock
+                                    data-server-now="{{ $attendanceClockNow->toIso8601String() }}"
+                                    data-timezone="Asia/Manila"
+                                    datetime="{{ $attendanceClockNow->toIso8601String() }}"
+                                >{{ $attendanceClockNow->format('g:i:s A') }}</time>
+                                <span>PHT · Asia/Manila</span>
+                            </div>
+                        </div>
+                    </div>
                     <p class="employee-home-panel-note">Save your time in and time out for shifts scheduled today. Your department staff will see updates in their Attendance workspace.</p>
                     <p id="employeeAttendanceFeedback" class="employee-attendance-feedback" role="status" aria-live="polite"></p>
 
@@ -272,9 +257,9 @@
                                         <p>Time out: <strong>{{ \Illuminate\Support\Carbon::parse($attendance->time_out)->format('g:i A') }}</strong></p>
                                         <span class="employee-attendance-complete">Attendance saved</span>
                                     @elseif ($attendance?->time_in)
-                                        <button class="primary" type="button" data-attendance-action="time-out" data-shift-id="{{ $shift->id }}">Save attendance — Time out</button>
+                                        <button class="primary" type="button" data-attendance-action="time-out" data-shift-id="{{ $shift->id }}">Time out</button>
                                     @else
-                                        <button class="primary" type="button" data-attendance-action="time-in" data-shift-id="{{ $shift->id }}">Save attendance — Time in</button>
+                                        <button class="primary" type="button" data-attendance-action="time-in" data-shift-id="{{ $shift->id }}">Time in</button>
                                     @endif
                                 </article>
                             @endforeach
@@ -304,8 +289,9 @@
                                 @endforeach
                             </select>
                         </label>
+                        <button class="primary workspace-filter-submit" type="button" data-filter-submit>Search</button>
                         <span class="workspace-filter-count" data-filter-count aria-live="polite"></span>
-                        <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear filters</button>
+                        <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear</button>
                     </div>
                     <div class="employee-attendance-table-wrap">
                         <table class="employee-attendance-table">
@@ -333,10 +319,39 @@
             <section class="employee-portal-section" id="documents" data-employee-section="documents" hidden>
                 <article class="employee-portal-card">
                     <p class="preview-eyebrow">My files</p>
-                    <h2>Documents / Payslips</h2>
+                    <h2>Documents</h2>
                     <div class="employee-portal-empty">
                         <strong>No documents available yet</strong>
-                        <p>Payslips and other documents shared with you will appear here.</p>
+                        <p>Documents shared with you will appear here.</p>
+                    </div>
+                </article>
+            </section>
+
+            <section class="employee-portal-section" id="payslips" data-employee-section="payslips" hidden>
+                <article class="employee-portal-card">
+                    <p class="preview-eyebrow">My pay</p>
+                    <h2>Payslips</h2>
+                    <p class="employee-home-panel-note">Only finalized payslips for your employee account are shown here.</p>
+                    <div class="staff-table-wrap">
+                        <table class="staff-data-table" aria-label="Your paid payslips">
+                            <thead><tr><th>Employee</th><th>Pay period</th><th>Gross pay</th><th>Other deductions</th><th>PHIC</th><th>HDMF</th><th>Net pay</th><th>Status</th></tr></thead>
+                            <tbody>
+                            @forelse ($payslips as $payslip)
+                                <tr>
+                                    <td><strong>{{ auth()->user()?->name }}</strong><small class="staff-payroll-department">{{ auth()->user()?->department ?: 'Unassigned' }}</small></td>
+                                    <td>{{ $payslip->period_start->format('M j') }} – {{ $payslip->period_end->format('M j, Y') }}</td>
+                                    <td>₱{{ number_format((float) $payslip->basic_pay, 2) }}</td>
+                                    <td>₱{{ number_format((float) $payslip->deductions, 2) }}</td>
+                                    <td>₱{{ number_format((float) $payslip->phic, 2) }}</td>
+                                    <td>₱{{ number_format((float) $payslip->hdmf, 2) }}</td>
+                                    <td><strong>₱{{ number_format((float) $payslip->net_pay, 2) }}</strong></td>
+                                    <td>{{ $payslip->status }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="8">No finalized payslips are available yet.</td></tr>
+                            @endforelse
+                            </tbody>
+                        </table>
                     </div>
                 </article>
             </section>
@@ -403,7 +418,7 @@
                                 <div class="employee-leave-form-actions">
                                     <button class="secondary employee-leave-cancel" type="button" data-cancel-leave-request>Cancel</button>
                                     <button class="secondary employee-leave-save-draft" type="submit" name="intent" value="draft" formnovalidate data-save-leave-draft>{{ old('draft_id') ? 'Update draft' : 'Save draft' }}</button>
-                                    <button class="primary" type="submit" name="intent" value="submit">Send to admin</button>
+                                    <button class="primary" type="submit" name="intent" value="submit">Send</button>
                                 </div>
                             </form>
                         </dialog>
@@ -413,7 +428,7 @@
                         <p class="employee-leave-success" role="status">Draft saved. You can continue it anytime.</p>
                     @endif
                     @if (session('status') === 'leave-request-submitted')
-                        <p class="employee-leave-success" role="status">Your leave request was sent to the admin for review.</p>
+                        <p class="employee-leave-success" role="status">Your leave request was sent to your department staff and the admin for review.</p>
                     @endif
 
                     @if ($leaveRequests->isEmpty())
@@ -444,8 +459,9 @@
                                     @endforeach
                                 </select>
                             </label>
+                            <button class="primary workspace-filter-submit" type="button" data-filter-submit>Search</button>
                             <span class="workspace-filter-count" data-filter-count aria-live="polite"></span>
-                            <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear filters</button>
+                            <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear</button>
                         </div>
                         <div class="employee-leave-history" id="employeeLeaveHistory" aria-label="Your leave request history">
                             @foreach ($leaveRequests as $leaveRequest)

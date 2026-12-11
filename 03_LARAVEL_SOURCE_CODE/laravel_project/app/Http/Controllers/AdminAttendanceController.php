@@ -17,6 +17,20 @@ class AdminAttendanceController extends Controller
 {
     use DepartmentStaffAccess;
 
+    public function index(Request $request): JsonResponse
+    {
+        abort_unless($request->user()->role === 'admin', 403);
+
+        $records = AttendanceRecord::query()
+            ->with(['user:id,name,department,employment_status', 'shift:id,break_start_time,break_end_time'])
+            ->latest('attendance_date')
+            ->latest('id')
+            ->get()
+            ->map(fn (AttendanceRecord $record): array => $this->serialize($record));
+
+        return response()->json(['records' => $records]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $department = $this->authorizeAdminOrStaff($request);
@@ -187,7 +201,10 @@ class AdminAttendanceController extends Controller
             return false;
         }
 
-        $employee->update(['employment_status' => 'Inactive']);
+        $employee->update([
+            'employment_status' => 'Inactive',
+            'account_status' => 'Inactive',
+        ]);
 
         return true;
     }

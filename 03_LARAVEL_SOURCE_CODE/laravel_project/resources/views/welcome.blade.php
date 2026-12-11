@@ -12,6 +12,7 @@
         window.peopleSphereEmployeeCreateUrl = @js(route('admin.employees.create', absolute: false));
         window.peopleSphereEndpoints = @js([
             'attendanceStore' => route('admin.attendance.store', absolute: false),
+            'attendanceUpdates' => route('admin.attendance.updates', absolute: false),
             'attendanceUpdate' => route('admin.attendance.update', ['attendanceRecord' => '__RECORD_ID__'], absolute: false),
             'attendanceDelete' => route('admin.attendance.destroy', ['attendanceRecord' => '__RECORD_ID__'], absolute: false),
             'employeeSecondaryEmailUpdate' => route('admin.employees.secondary-email.update', ['employee' => '__EMPLOYEE_ID__'], absolute: false),

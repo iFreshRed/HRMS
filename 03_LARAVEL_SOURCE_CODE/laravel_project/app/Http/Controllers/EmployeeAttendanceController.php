@@ -50,7 +50,7 @@ class EmployeeAttendanceController extends Controller
         });
 
         return response()->json([
-            'message' => 'Time in saved. Your department staff can see your attendance.',
+            'message' => 'Time in saved. Your attendance is visible in the Attendance workspace.',
             'record' => $this->serialize($record),
         ], 201);
     }
@@ -97,7 +97,7 @@ class EmployeeAttendanceController extends Controller
         });
 
         return response()->json([
-            'message' => 'Time out saved. Your department staff can see your attendance.',
+            'message' => 'Time out saved. Your attendance is visible in the Attendance workspace.',
             'record' => $this->serialize($record),
         ]);
     }
@@ -105,7 +105,7 @@ class EmployeeAttendanceController extends Controller
     private function currentTimeForShift(Request $request, EmployeeShift $shift): Carbon
     {
         abort_unless(
-            $request->user()?->role === 'employee'
+            in_array($request->user()?->role, ['employee', 'staff'], true)
                 && $shift->user_id === $request->user()->id,
             404,
         );

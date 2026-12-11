@@ -48,6 +48,46 @@ class AuthenticationTest extends TestCase
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 
+    public function test_employee_statuses_are_reactivated_after_a_successful_sign_in(): void
+    {
+        $employee = User::factory()->create([
+            'role' => 'employee',
+            'employment_status' => 'Inactive',
+            'account_status' => 'Inactive',
+        ]);
+
+        $this->post('/login', [
+            'email' => $employee->email,
+            'password' => 'password',
+        ])->assertRedirect(route('employee.workspace', absolute: false));
+
+        $this->assertDatabaseHas('users', [
+            'id' => $employee->id,
+            'employment_status' => 'Active',
+            'account_status' => 'Active',
+        ]);
+    }
+
+    public function test_sign_in_does_not_reactivate_an_employment_status_without_an_inactive_account(): void
+    {
+        $employee = User::factory()->create([
+            'role' => 'employee',
+            'employment_status' => 'Inactive',
+            'account_status' => 'Active',
+        ]);
+
+        $this->post('/login', [
+            'email' => $employee->email,
+            'password' => 'password',
+        ])->assertRedirect(route('employee.workspace', absolute: false));
+
+        $this->assertDatabaseHas('users', [
+            'id' => $employee->id,
+            'employment_status' => 'Inactive',
+            'account_status' => 'Active',
+        ]);
+    }
+
     public function test_users_can_authenticate_using_their_secondary_email(): void
     {
         $user = User::factory()->create([
@@ -99,16 +139,34 @@ class AuthenticationTest extends TestCase
 
     public function test_users_can_logout(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['role' => 'employee']);
 
         $response = $this->actingAs($user)->post('/logout');
 
         $this->assertGuest();
-        $response->assertRedirect(route('login', absolute: false));
+        $response->assertRedirect(route('login', absolute: false))
+            ->assertHeader('Cache-Control', 'max-age=0, must-revalidate, no-cache, no-store, private')
+            ->assertHeader('Pragma', 'no-cache')
+            ->assertHeader('Expires', '0');
         $this->get($response->headers->get('Location'))
             ->assertOk()
             ->assertSee('A calm home for')
             ->assertSee('your people.');
+        $this->get(route('employee.workspace', absolute: false))
+            ->assertRedirect(route('login', absolute: false));
+    }
+
+    public function test_authenticated_workspace_pages_are_not_cached(): void
+    {
+        $employee = User::factory()->create(['role' => 'employee']);
+
+        $this->actingAs($employee)
+            ->get(route('employee.workspace', absolute: false))
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'max-age=0, must-revalidate, no-cache, no-store, private')
+            ->assertHeader('Pragma', 'no-cache')
+            ->assertHeader('Expires', '0')
+            ->assertSee('authenticated-page-history.js', false);
     }
 
     public function test_admin_accounts_can_open_the_dashboard(): void

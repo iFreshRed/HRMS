@@ -22,7 +22,7 @@ class AdminRosterController extends Controller
 
     public function index(Request $request): View
     {
-        $this->authorizeAdmin($request);
+        $workspaceDepartment = $this->authorizeCompanyRoster($request);
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
         ]);
@@ -30,14 +30,29 @@ class AdminRosterController extends Controller
         $searchTerm = '%'.$search.'%';
 
         return view('admin.roster.index', [
-            'departments' => Department::query()->orderBy('name')->get(['id', 'name']),
-            'employees' => User::query()
-                ->where('role', 'employee')
+            'workspaceDepartment' => $workspaceDepartment,
+            'workspaceBaseUrl' => $workspaceDepartment
+                ? route('staff.workspace', absolute: false)
+                : route('dashboard', absolute: false),
+            'activeSection' => $workspaceDepartment ? 'shifts' : 'roster',
+            'departments' => Department::query()
+                ->when($workspaceDepartment, fn ($query) => $query->whereKey($workspaceDepartment->id))
                 ->orderBy('name')
-                ->get(['id', 'name', 'employee_number', 'department']),
+                ->get(['id', 'name']),
+            'employees' => User::query()
+                ->whereIn('role', $workspaceDepartment ? ['employee'] : ['employee', 'staff'])
+                ->when($workspaceDepartment, fn ($query) => $query->where('department', $workspaceDepartment->name))
+                ->orderBy('name')
+                ->get(['id', 'name', 'employee_number', 'department', 'role']),
             'shifts' => EmployeeShift::query()
                 ->with('user:id,name,employee_number,department')
                 ->whereDate('shift_date', '>=', Carbon::today('Asia/Manila')->toDateString())
+                ->when($workspaceDepartment, fn ($query) => $query->whereHas(
+                    'user',
+                    fn ($userQuery) => $userQuery
+                        ->where('role', 'employee')
+                        ->where('department', $workspaceDepartment->name),
+                ))
                 ->when($search !== '', function ($query) use ($searchTerm): void {
                     $query->where(function ($query) use ($searchTerm): void {
                         $query->whereHas('user', function ($userQuery) use ($searchTerm): void {
@@ -61,17 +76,20 @@ class AdminRosterController extends Controller
 
     public function calendar(Request $request): View
     {
-        $this->authorizeAdmin($request);
+        $workspaceDepartment = $this->authorizeCompanyRoster($request);
 
+        $allowedDepartments = $workspaceDepartment
+            ? [$workspaceDepartment->name]
+            : Department::query()->pluck('name')->all();
         $validated = $request->validate([
             'date' => ['nullable', 'date_format:Y-m-d'],
             'view' => ['nullable', Rule::in(['month', 'week', 'day', 'list'])],
             'week' => ['nullable', 'date_format:Y-m-d'],
-            'department' => ['nullable', 'string', Rule::in(Department::query()->pluck('name')->all())],
+            'department' => ['nullable', 'string', Rule::in($allowedDepartments)],
             'search' => ['nullable', 'string', 'max:100'],
             'sort' => ['nullable', Rule::in(['name_asc', 'name_desc', 'department'])],
         ]);
-        $department = $validated['department'] ?? null;
+        $department = $workspaceDepartment?->name ?? ($validated['department'] ?? null);
         $search = trim($validated['search'] ?? '');
         $search = $search !== '' ? $search : null;
         $sort = $validated['sort'] ?? 'name_asc';
@@ -98,7 +116,8 @@ class AdminRosterController extends Controller
         $days = collect(range(0, $dayCount - 1))
             ->map(fn (int $offset): Carbon => $rangeStart->copy()->addDays($offset));
         $employeeQuery = User::query()
-            ->whereIn('role', ['employee', 'staff'])
+            ->whereIn('role', $workspaceDepartment ? ['employee'] : ['employee', 'staff'])
+            ->when($workspaceDepartment, fn ($query) => $query->where('department', $workspaceDepartment->name))
             ->when($department, fn ($query) => $query->where('department', $department))
             ->when($search, fn ($query) => $query->where(
                 fn ($searchQuery) => $searchQuery
@@ -148,9 +167,17 @@ class AdminRosterController extends Controller
         };
 
         return view('admin.roster.calendar', [
+            'workspaceDepartment' => $workspaceDepartment,
+            'workspaceBaseUrl' => $workspaceDepartment
+                ? route('staff.workspace', absolute: false)
+                : route('dashboard', absolute: false),
+            'activeSection' => $workspaceDepartment ? 'shifts' : 'roster',
             'days' => $days,
             'employees' => $employees,
-            'departments' => Department::query()->orderBy('name')->pluck('name'),
+            'departments' => Department::query()
+                ->when($workspaceDepartment, fn ($query) => $query->whereKey($workspaceDepartment->id))
+                ->orderBy('name')
+                ->pluck('name'),
             'department' => $department,
             'search' => $search,
             'sort' => $sort,
@@ -170,7 +197,7 @@ class AdminRosterController extends Controller
 
     public function store(Request $request): RedirectResponse|JsonResponse
     {
-        $department = $this->authorizeAdminOrStaff($request);
+        $department = $this->authorizeRosterManager($request);
         $validated = $this->validateShift($request, $department);
 
         if ($this->hasOverlappingShift($validated)) {
@@ -185,17 +212,13 @@ class AdminRosterController extends Controller
             return response()->json($this->serializeShift($shift), 201);
         }
 
-        return redirect()
-            ->route(
-                $request->user()->role === 'staff' ? 'staff.workspace' : 'admin.roster.manage',
-                $request->user()->role === 'staff' ? ['section' => 'shifts'] : [],
-            )
+        return $this->redirectToRoster()
             ->with('status', 'Shift assigned successfully.');
     }
 
     public function storeRecurring(Request $request): JsonResponse|RedirectResponse
     {
-        $department = $this->authorizeAdminOrStaff($request);
+        $department = $this->authorizeRosterManager($request);
 
         $input = $request->all();
         $departmentName = $department?->name ?? (\is_string($input['department'] ?? null) ? $input['department'] : null);
@@ -209,7 +232,10 @@ class AdminRosterController extends Controller
 
         $validated = validator($input, [
             'department' => ['required', 'string', Rule::exists('departments', 'name')],
-            'user_id' => ['required', 'integer', $this->departmentUserRule($departmentName)],
+            'user_id' => ['required', 'integer', $this->departmentUserRule(
+                $departmentName,
+                $request->user()->role === 'admin',
+            )],
             'start_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.Carbon::today('Asia/Manila')->toDateString()],
             'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'morning_start' => ['required', 'date_format:h:i A'],
@@ -314,22 +340,18 @@ class AdminRosterController extends Controller
 
         if ($request->expectsJson()) {
             return response()->json([
-                'message' => $createdCount.' weekday shifts assigned successfully.',
+                'message' => 'Monthly schedule assigned: '.$createdCount.' weekday shifts created.',
                 'scheduled_days' => $createdCount,
             ], 201);
         }
 
-        return redirect()
-            ->route(
-                $request->user()->role === 'staff' ? 'staff.workspace' : 'admin.roster.manage',
-                $request->user()->role === 'staff' ? ['section' => 'shifts'] : [],
-            )
-            ->with('status', $createdCount.' weekday shifts assigned successfully.');
+        return $this->redirectToRoster()
+            ->with('status', 'Monthly schedule assigned: '.$createdCount.' weekday shifts created.');
     }
 
     public function update(Request $request, EmployeeShift $shift): RedirectResponse|JsonResponse
     {
-        $department = $this->authorizeAdminOrStaff($request);
+        $department = $this->authorizeRosterManager($request);
         $this->ensureDepartmentUser($department, $shift->user);
         $validated = $this->validateShift($request, $department);
 
@@ -346,17 +368,13 @@ class AdminRosterController extends Controller
             return response()->json($this->serializeShift($shift));
         }
 
-        return redirect()
-            ->route(
-                $request->user()->role === 'staff' ? 'staff.workspace' : 'admin.roster.manage',
-                $request->user()->role === 'staff' ? ['section' => 'shifts'] : [],
-            )
+        return $this->redirectToRoster()
             ->with('status', 'Shift updated successfully.');
     }
 
     public function destroy(Request $request, EmployeeShift $shift): RedirectResponse|JsonResponse
     {
-        $department = $this->authorizeAdminOrStaff($request);
+        $department = $this->authorizeRosterManager($request);
         $this->ensureDepartmentUser($department, $shift->user);
         $shift->delete();
 
@@ -364,17 +382,23 @@ class AdminRosterController extends Controller
             return response()->json(['message' => 'Shift removed from the roster.']);
         }
 
-        return redirect()
-            ->route(
-                $request->user()->role === 'staff' ? 'staff.workspace' : 'admin.roster.manage',
-                $request->user()->role === 'staff' ? ['section' => 'shifts'] : [],
-            )
+        return $this->redirectToRoster()
             ->with('status', 'Shift removed from the roster.');
     }
 
-    private function authorizeAdmin(Request $request): void
+    private function authorizeCompanyRoster(Request $request): ?Department
     {
-        abort_unless($request->user()?->role === 'admin', 403);
+        return $this->authorizeAdminOrStaff($request);
+    }
+
+    private function authorizeRosterManager(Request $request): ?Department
+    {
+        return $this->authorizeAdminOrStaff($request);
+    }
+
+    private function redirectToRoster(): RedirectResponse
+    {
+        return redirect()->route('admin.roster.manage');
     }
 
     /**
@@ -402,7 +426,10 @@ class AdminRosterController extends Controller
 
         $validated = validator($input, [
             'department' => ['required', 'string', Rule::exists('departments', 'name')],
-            'user_id' => ['required', 'integer', $this->departmentUserRule($departmentName)],
+            'user_id' => ['required', 'integer', $this->departmentUserRule(
+                $departmentName,
+                $request->user()->role === 'admin',
+            )],
             'shift_date' => ['required', 'date', 'after_or_equal:'.Carbon::today('Asia/Manila')->toDateString()],
             'start_time' => ['required', 'date_format:h:i A'],
             'end_time' => ['required', 'date_format:h:i A'],
@@ -455,11 +482,11 @@ class AdminRosterController extends Controller
         return $validated;
     }
 
-    private function departmentUserRule(?string $departmentName): Exists
+    private function departmentUserRule(?string $departmentName, bool $includeStaff = false): Exists
     {
         return Rule::exists('users', 'id')->where(
             fn ($query) => $query
-                ->where('role', 'employee')
+                ->whereIn('role', $includeStaff ? ['employee', 'staff'] : ['employee'])
                 ->where('department', $departmentName),
         );
     }

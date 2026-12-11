@@ -114,7 +114,7 @@ employeeRows.splice(0, employeeRows.length, ...(window.peopleSphereEmployeeAccou
     email: account.email,
     secondaryEmail: account.secondary_email || '',
     secondaryEmailVerified: Boolean(account.secondary_email_verified),
-    hireDate: account.hire_date || '',
+    hireDate: String(account.hire_date || '').slice(0, 10),
     status: account.employment_status || 'Active',
     photo: account.photo || '',
     firstName: account.first_name || '',
@@ -139,7 +139,16 @@ const staffRows = (window.peopleSphereStaffAccounts || []).map(account => ({
     name: account.name,
     initials: employeeInitials(account.name),
     department: account.department || 'Unassigned',
+    position: account.position?.name || account.job_title || 'Team member',
+    payrollGroup: account.payroll_group?.name || 'Not assigned',
     email: account.email,
+    secondaryEmail: account.secondary_email || '',
+    secondaryEmailVerified: Boolean(account.secondary_email_verified_at),
+    hireDate: account.hire_date || '',
+    salaryRate: account.salary_rate || '',
+    contactNumber: account.contact_number || '',
+    address: account.address || '',
+    gender: account.gender || '',
     status: account.employment_status || 'Active'
 }));
 
@@ -293,6 +302,7 @@ function refreshDashboardContent() {
     updateDashboardStats(container);
     updateDashboardLeaveRequests(container);
     updateDashboardDepartmentHeadcounts(container);
+    updateWeeklyAttendanceChart(container);
     dashboardContent = container.innerHTML;
 }
 
@@ -370,24 +380,24 @@ async function updateStoredLeaveRequestStatus(request, status, button) {
 function employeeWorkspace() {
     return `
         <div class="filter-toolbar">
-            <label class="workspace-search" aria-label="Search employees"><span class="ui-icon" data-icon="search" aria-hidden="true"></span><input type="search" data-workspace-search placeholder="Search by name or employee no."></label>
+            <label class="workspace-search" aria-label="Search employees"><span class="ui-icon" data-icon="search" aria-hidden="true"></span><input type="search" data-workspace-search placeholder="Search by name, employee no., or payroll group"></label>
             <select class="filter-select" data-filter="department" aria-label="Filter by department"><option value="">All departments</option>${departments.map(item => `<option>${escapeHtml(item.name)}</option>`).join('')}</select>
             <select class="filter-select" data-filter="status" aria-label="Filter by status"><option value="">All statuses</option><option>Active</option><option>On leave</option><option>Inactive</option></select>
         </div>
-        <div class="table-card"><div class="table-footer"><span></span><div class="pagination" data-pagination></div></div><div class="table-scroll"><table class="data-table employee-table"><thead><tr><th>Employee</th><th>Department</th><th>Position</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-        ${employeeRows.map((employee, index) => `<tr data-searchable="${escapeHtml(`${employee.name} ${employee.id} ${employee.email} ${employee.department} ${employee.role}`.toLowerCase())}" data-department="${escapeHtml(employee.department)}" data-status="${escapeHtml(employee.status)}"><td>${personCell(employee.name, employee.initials, employee.id, employee.photo)}</td><td data-label="Department">${escapeHtml(employee.department)}</td><td data-label="Position">${escapeHtml(employee.role)}</td><td data-label="Status">${statusPill(employee.status)}</td><td class="employee-actions" data-label="Actions"><button class="icon-action" type="button" aria-label="View ${escapeHtml(employee.name)}" title="View employee profile" data-action="view-employee" data-name="${escapeHtml(employee.name)}" data-index="${index}"><span class="ui-icon" data-icon="view" aria-hidden="true"></span></button><button class="icon-action danger" type="button" aria-label="Delete ${escapeHtml(employee.name)}" title="Delete employee" data-action="delete-employee" data-name="${escapeHtml(employee.name)}" data-index="${index}"><span class="ui-icon" data-icon="delete" aria-hidden="true"></span></button></td></tr>`).join('')}
+        <div class="table-card"><div class="table-footer"><span></span><div class="pagination" data-pagination></div></div><div class="table-scroll"><table class="data-table employee-table"><thead><tr><th>Employee</th><th>Department</th><th>Position</th><th>Payroll group</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+        ${employeeRows.map((employee, index) => `<tr data-searchable="${escapeHtml(`${employee.name} ${employee.id} ${employee.email} ${employee.department} ${employee.role} ${employee.payrollGroup}`.toLowerCase())}" data-department="${escapeHtml(employee.department)}" data-status="${escapeHtml(employee.status)}"><td>${personCell(employee.name, employee.initials, employee.id, employee.photo)}</td><td data-label="Department">${escapeHtml(employee.department)}</td><td data-label="Position">${escapeHtml(employee.role)}</td><td data-label="Payroll group">${escapeHtml(employee.payrollGroup || 'Not assigned')}</td><td data-label="Status">${statusPill(employee.status)}</td><td class="employee-actions" data-label="Actions"><button class="icon-action" type="button" aria-label="View ${escapeHtml(employee.name)}" title="View employee profile" data-action="view-employee" data-name="${escapeHtml(employee.name)}" data-index="${index}"><span class="ui-icon" data-icon="view" aria-hidden="true"></span></button><button class="icon-action danger" type="button" aria-label="Delete ${escapeHtml(employee.name)}" title="Delete employee" data-action="delete-employee" data-name="${escapeHtml(employee.name)}" data-index="${index}"><span class="ui-icon" data-icon="delete" aria-hidden="true"></span></button></td></tr>`).join('')}
         </tbody></table></div></div>`;
 }
 
 function staffAccountsWorkspace() {
     return `
         <div class="filter-toolbar">
-            <label class="workspace-search" aria-label="Search staff accounts"><span class="ui-icon" data-icon="search" aria-hidden="true"></span><input type="search" data-workspace-search placeholder="Search by name, employee no. or email"></label>
+            <label class="workspace-search" aria-label="Search staff accounts"><span class="ui-icon" data-icon="search" aria-hidden="true"></span><input type="search" data-workspace-search placeholder="Search by name, employee no., email, or payroll group"></label>
             <select class="filter-select" data-filter="department" aria-label="Filter by department"><option value="">All departments</option>${departments.map(item => `<option>${escapeHtml(item.name)}</option>`).join('')}</select>
             <select class="filter-select" data-filter="status" aria-label="Filter by status"><option value="">All statuses</option><option>Active</option><option>On leave</option><option>Inactive</option></select>
         </div>
-        <div class="table-card"><div class="table-footer"><span></span><div class="pagination" data-pagination></div></div><div class="table-scroll"><table class="data-table employee-table staff-account-table"><thead><tr><th>Staff member</th><th>Employee no.</th><th>Department</th><th>Email</th><th>Status</th></tr></thead><tbody>
-        ${staffRows.length ? staffRows.map(staff => `<tr data-searchable="${escapeHtml(`${staff.name} ${staff.id} ${staff.email} ${staff.department}`.toLowerCase())}" data-department="${escapeHtml(staff.department)}" data-status="${escapeHtml(staff.status)}"><td>${personCell(staff.name, staff.initials, 'Staff account')}</td><td data-label="Employee no.">${escapeHtml(staff.id)}</td><td data-label="Department">${escapeHtml(staff.department)}</td><td data-label="Email">${escapeHtml(staff.email)}</td><td data-label="Status">${statusPill(staff.status)}</td></tr>`).join('') : '<tr><td colspan="5">No staff accounts are currently assigned.</td></tr>'}
+        <div class="table-card"><div class="table-footer"><span></span><div class="pagination" data-pagination></div></div><div class="table-scroll"><table class="data-table employee-table staff-account-table"><thead><tr><th>Staff member</th><th>Employee no.</th><th>Department</th><th>Position</th><th>Email</th><th>Status</th><th>Payroll group</th><th>Actions</th></tr></thead><tbody>
+        ${staffRows.length ? staffRows.map((staff, index) => `<tr data-searchable="${escapeHtml(`${staff.name} ${staff.id} ${staff.department} ${staff.position} ${staff.email} ${staff.payrollGroup}`.toLowerCase())}" data-department="${escapeHtml(staff.department)}" data-status="${escapeHtml(staff.status)}"><td>${personCell(staff.name, staff.initials, 'Staff account')}</td><td data-label="Employee no.">${escapeHtml(staff.id)}</td><td data-label="Department">${escapeHtml(staff.department)}</td><td data-label="Position">${escapeHtml(staff.position)}</td><td data-label="Email">${escapeHtml(staff.email)}</td><td data-label="Status">${statusPill(staff.status)}</td><td data-label="Payroll group">${escapeHtml(staff.payrollGroup)}</td><td class="employee-actions" data-label="Actions"><button class="icon-action" type="button" aria-label="View ${escapeHtml(staff.name)}" title="View staff profile" data-action="view-staff" data-index="${index}"><span class="ui-icon" data-icon="view" aria-hidden="true"></span></button></td></tr>`).join('') : '<tr><td colspan="8">No staff accounts are currently assigned.</td></tr>'}
         </tbody></table></div></div>`;
 }
 
@@ -415,8 +425,8 @@ function leaveWorkspace() {
             <label class="workspace-search" aria-label="Search leave requests"><span class="ui-icon" data-icon="search" aria-hidden="true"></span><input type="search" data-workspace-search placeholder="Search by employee name"></label>
             <select class="filter-select" data-filter="type" aria-label="Filter by leave type"><option value="">All leave types</option><option>Vacation</option><option>Sick leave</option><option>Personal</option></select>
         </div>
-        <div class="table-card leave-table-card"><div class="table-footer"><span></span><div class="pagination" data-pagination></div></div><div class="table-scroll"><table class="data-table leave-table"><thead><tr><th>Employee</th><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th>Reason</th><th>Decision</th></tr></thead><tbody>
-        ${leaveRows.map((row, index) => `<tr data-searchable="${escapeHtml(`${row.name} ${row.type} ${row.dates} ${row.status}`.toLowerCase())}" data-status="${escapeHtml(row.status)}" data-type="${escapeHtml(row.type)}"><td>${personCell(row.name, row.initials, row.department)}</td><td>${escapeHtml(row.type)}</td><td>${escapeHtml(row.dates)}</td><td>${row.days}</td><td>${statusPill(row.status)}</td><td><button class="table-action leave-view" type="button" data-action="view-leave" data-index="${index}">View</button></td><td>${row.status === 'Pending' ? `<button class="decision-button approve" type="button" data-action="approve-leave" data-index="${index}">Approve</button><button class="decision-button reject" type="button" data-action="decline-leave" data-index="${index}">Reject</button>` : '—'}</td></tr>`).join('')}
+        <div class="table-card leave-table-card"><div class="table-footer"><span></span><div class="pagination" data-pagination></div></div><div class="table-scroll"><table class="data-table leave-table"><thead><tr><th>Employee</th><th>Department</th><th>Type</th><th>Dates</th><th>Days</th><th>Status</th><th>Reason</th><th>Decision</th></tr></thead><tbody>
+        ${leaveRows.map((row, index) => `<tr data-searchable="${escapeHtml(`${row.name} ${row.department} ${row.type} ${row.dates} ${row.status}`.toLowerCase())}" data-status="${escapeHtml(row.status)}" data-type="${escapeHtml(row.type)}"><td>${personCell(row.name, row.initials, row.department)}</td><td>${escapeHtml(row.department || 'Unassigned')}</td><td>${escapeHtml(row.type)}</td><td>${escapeHtml(row.dates)}</td><td>${row.days}</td><td>${statusPill(row.status)}</td><td><button class="table-action leave-view" type="button" data-action="view-leave" data-index="${index}">View</button></td><td>${row.status === 'Pending' ? `<button class="decision-button approve" type="button" data-action="approve-leave" data-index="${index}">Approve</button><button class="decision-button reject" type="button" data-action="decline-leave" data-index="${index}">Reject</button>` : '—'}</td></tr>`).join('')}
         </tbody></table></div></div>`;
 }
 
@@ -437,18 +447,18 @@ function payrollWorkspace() {
             }).join('')}</select>
             <select class="filter-select" data-filter="status" aria-label="Filter by payroll status"><option value="">All statuses</option><option>Paid</option><option>Draft</option></select>
         </div>
-        <div class="table-card payroll-table-card"><div class="table-footer"><span></span><div class="pagination" data-pagination></div></div><div class="table-scroll"><table class="data-table payroll-table"><thead><tr><th>Employee</th><th>Pay period</th><th>Gross pay</th><th>Other deductions</th><th>PHIC</th><th>HDMF</th><th>Net pay</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-        ${payrollRows.length ? payrollRows.map((row, index) => `<tr data-searchable="${escapeHtml(`${row.name} ${row.department} ${row.status}`.toLowerCase())}" data-status="${escapeHtml(row.status)}" data-employee-id="${escapeHtml(row.employeeId)}" data-period="${escapeHtml(`${row.periodStart}|${row.periodEnd}`)}" data-net="${escapeHtml(row.net)}" data-deductions="${escapeHtml(String(payrollAmount(row.deductions) + payrollAmount(row.phic) + payrollAmount(row.hdmf)))}"><td>${personCell(row.name, row.initials, row.department)}</td><td>${escapeHtml(formatDateValue(row.periodStart))} – ${escapeHtml(formatDateValue(row.periodEnd))}</td><td>PHP ${escapeHtml(row.basic)}</td><td>PHP ${escapeHtml(row.deductions)}</td><td>PHP ${escapeHtml(row.phic)}</td><td>PHP ${escapeHtml(row.hdmf)}</td><td><strong>PHP ${escapeHtml(row.net)}</strong></td><td>${statusPill(row.status)}</td><td><button class="table-action" type="button" data-action="edit-payroll" data-index="${index}">Edit</button><button class="table-action" type="button" data-action="delete-payroll" data-index="${index}">Delete</button></td></tr>`).join('') : '<tr><td colspan="9">No payroll records have been saved.</td></tr>'}
+        <div class="table-card payroll-table-card"><div class="table-footer"><span></span><div class="pagination" data-pagination></div></div><div class="table-scroll"><table class="data-table payroll-table"><thead><tr><th>Account</th><th>Pay period</th><th>Department</th><th>Payroll group</th><th>Gross pay</th><th>Other deductions</th><th>PHIC</th><th>HDMF</th><th>Net pay</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+        ${payrollRows.length ? payrollRows.map((row, index) => `<tr data-searchable="${escapeHtml(`${row.name} ${row.department} ${row.payrollGroup || ''} ${row.status}`.toLowerCase())}" data-status="${escapeHtml(row.status)}" data-employee-id="${escapeHtml(row.employeeId)}" data-period="${escapeHtml(`${row.periodStart}|${row.periodEnd}`)}" data-net="${escapeHtml(row.net)}" data-deductions="${escapeHtml(String(payrollAmount(row.deductions) + payrollAmount(row.phic) + payrollAmount(row.hdmf)))}"><td>${personCell(row.name, row.initials, row.role === 'staff' ? 'Staff account' : 'Employee')}</td><td>${escapeHtml(formatDateValue(row.periodStart))} – ${escapeHtml(formatDateValue(row.periodEnd))}</td><td>${escapeHtml(row.department)}</td><td>${escapeHtml(row.payrollGroup || 'Not assigned')}</td><td>PHP ${escapeHtml(row.basic)}</td><td>PHP ${escapeHtml(row.deductions)}</td><td>PHP ${escapeHtml(row.phic)}</td><td>PHP ${escapeHtml(row.hdmf)}</td><td><strong>PHP ${escapeHtml(row.net)}</strong></td><td>${statusPill(row.status)}</td><td><button class="table-action" type="button" data-action="edit-payroll" data-index="${index}">Edit</button><button class="table-action" type="button" data-action="delete-payroll" data-index="${index}">Delete</button></td></tr>`).join('') : '<tr><td colspan="11">No payroll records have been saved.</td></tr>'}
         </tbody></table></div></div>`;
 }
 
 function reportsWorkspace() {
     const reports = [
-        ['Employee masterlist', 'Every employee with department, position, hire date and status.'],
+        ['Employee masterlist', 'Every employee with department, position, contact details, hire date and status.'],
         ['Attendance summary', 'Days present, late and absent for each employee in the period.'],
         ['Leave summary', 'Approved, pending and rejected leave by type and employee.'],
         ['Payroll summary', 'Gross pay, other deductions, PHIC, HDMF and net pay per pay period.'],
-        ['Headcount by department', 'Active employee counts for each department.'],
+        ['Department headcount', 'Current employee count and department lead.'],
         ['New hires and exits', 'Who joined or left during the selected dates.']
     ];
     return `<div class="report-filters">
@@ -578,6 +588,15 @@ function enhanceWorkspaceControls(container) {
             closeWorkspaceControls(null, true);
         });
     });
+
+    container.querySelectorAll('.filter-toolbar').forEach(toolbar => {
+        if (!toolbar.querySelector('[data-workspace-search]') || toolbar.querySelector('[data-workspace-search-submit]')) return;
+
+        const actions = document.createElement('div');
+        actions.className = 'workspace-filter-actions';
+        actions.innerHTML = '<button class="primary workspace-filter-submit" type="button" data-workspace-search-submit>Search</button><button class="secondary workspace-filter-clear" type="button" data-workspace-clear hidden>Clear</button>';
+        toolbar.append(actions);
+    });
 }
 
 function closeWorkspaceControls(except = null, restoreFocus = false) {
@@ -596,8 +615,17 @@ function getReportData(name) {
     switch (name) {
         case 'Employee masterlist':
             return {
-                headers: ['Employee ID', 'Name', 'Department', 'Position', 'Email', 'Status'],
-                rows: employeeRows.map(employee => [employee.id, employee.name, employee.department, employee.role, employee.email, employee.status])
+                headers: ['Employee ID', 'Name', 'Department', 'Position', 'Email', 'Contact number', 'Status', 'Hire date'],
+                rows: employeeRows.map(employee => [
+                    employee.id,
+                    employee.name,
+                    employee.department,
+                    employee.role,
+                    employee.email,
+                    employee.contactNumber,
+                    employee.status,
+                    employee.hireDate,
+                ])
             };
         case 'Attendance summary':
             return {
@@ -614,7 +642,7 @@ function getReportData(name) {
                 headers: ['Employee', 'Department', 'Period start', 'Period end', 'Gross pay', 'Other deductions', 'PHIC', 'HDMF', 'Net pay', 'Status'],
                 rows: payrollRows.map(row => [row.name, row.department, row.periodStart, row.periodEnd, row.basic, row.deductions, row.phic, row.hdmf, row.net, row.status])
             };
-        case 'Headcount by department':
+        case 'Department headcount':
             return {
                 headers: ['Department', 'Headcount', 'Lead', 'Description'],
                 rows: departments.map(department => [department.name, department.count, department.lead, department.description])
@@ -800,24 +828,35 @@ function headerSearch(placeholder) {
     return `<label class="search" aria-label="${escapeHtml(placeholder)}"><span class="ui-icon" data-icon="search" aria-hidden="true"></span><input type="search" data-workspace-search placeholder="${escapeHtml(placeholder)}"></label>`;
 }
 
+function headerSearchActions() {
+    return `<div class="header-search-actions"><button class="primary header-action" type="button" data-workspace-search-submit>Search</button><button class="secondary header-action" type="button" data-header-search-clear hidden>Clear</button></div>`;
+}
+
 function headerButton(label, action, style = 'primary') {
     return `<button class="${style} header-action" type="button" data-header-action="${action}">${escapeHtml(label)}</button>`;
 }
 
 function renderHeaderActions(section) {
     const actions = {
-        dashboard: `${headerSearch('Search employees')}${headerButton('Add employee', 'add-employee')}`,
+        dashboard: `${headerSearch('Search employees')}${headerSearchActions()}${headerButton('Add employee', 'add-employee')}`,
         'add-employee': '',
         'add-department': '',
         employees: headerButton('Add employee', 'add-employee'),
         'staff-accounts': '',
         attendance: `${headerButton('Export CSV', 'export-attendance', 'secondary')}${headerButton('Record attendance', 'record-attendance')}`,
         leave: '',
-        departments: `${headerSearch('Search departments')}${headerButton('Add department', 'add-department')}`,
-        payroll: headerButton('Add payroll record', 'add-payroll'),
+        departments: `${headerSearch('Search departments')}${headerSearchActions()}${headerButton('Add department', 'add-department')}`,
+        payroll: '',
         reports: ''
     };
     headerActions.innerHTML = actions[section];
+    updateHeaderSearchClear();
+}
+
+function updateHeaderSearchClear() {
+    const searchInput = headerActions.querySelector('[data-workspace-search]');
+    const clearButton = headerActions.querySelector('[data-header-search-clear]');
+    if (clearButton) clearButton.hidden = !searchInput?.value.trim();
 }
 
 function renderWorkspace(section) {
@@ -1041,6 +1080,14 @@ function applyWorkspaceFilters() {
     const periodFilter = activeWorkspace === 'payroll'
         ? workspaceContent.querySelector('[data-filter="period"]')?.value || ''
         : '';
+    const hasActiveFilters = Boolean(
+        query
+        || departmentFilter
+        || (activeWorkspace !== 'leave' && statusFilter)
+        || typeFilter
+        || periodFilter
+        || attendanceDate
+    );
     const searchableItems = [...workspaceContent.querySelectorAll('[data-searchable]')];
     searchableItems.forEach(row => {
         const matchesQuery = !query || row.dataset.searchable.includes(query);
@@ -1057,6 +1104,10 @@ function applyWorkspaceFilters() {
     if (activeWorkspace === 'attendance') updateAttendanceSummary();
     if (activeWorkspace === 'payroll') updatePayrollSummary();
     updateWorkspacePagination();
+    workspaceContent.querySelectorAll('[data-workspace-clear]').forEach(button => {
+        button.hidden = !hasActiveFilters;
+    });
+    updateHeaderSearchClear();
 }
 
 function showToast(message) {
@@ -1236,7 +1287,7 @@ function closeModal(target) {
     target.classList.remove('open');
 }
 
-function showEmployeeProfile(employee) {
+function showEmployeeProfile(employee, staffProfile = false) {
     const avatar = document.getElementById('employeeProfileAvatar');
     avatar.innerHTML = employee.photo
         ? `<img src="${escapeHtml(employee.photo)}" alt="">`
@@ -1259,9 +1310,14 @@ function showEmployeeProfile(employee) {
         ['Hire date', employee.hireDate ? formatDateFieldValue(employee.hireDate) : 'Not provided']
     ].map(([label, value]) => `<div class="employee-profile-field"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong></div>`).join('');
     const secondaryEmailButton = employeeProfileModal.querySelector('[data-action="edit-secondary-email"]');
-    secondaryEmailButton.disabled = !employee.accountId;
+    secondaryEmailButton.closest('.employee-profile-actions').hidden = staffProfile;
+    secondaryEmailButton.disabled = !employee.accountId || staffProfile;
     secondaryEmailButton.title = employee.accountId ? '' : 'Save this employee account before adding a secondary email.';
     secondaryEmailButton.dataset.employeeId = employee.accountId || '';
+    employeeProfileModal.querySelector('.close-modal').setAttribute(
+        'aria-label',
+        staffProfile ? 'Close staff profile' : 'Close employee profile',
+    );
     openModal(employeeProfileModal);
 }
 
@@ -1853,6 +1909,9 @@ pageBackLink.addEventListener('click', event => {
 
 document.querySelectorAll('.nav a[data-section]').forEach(link => {
     link.addEventListener('click', event => {
+        const targetUrl = new URL(link.href, window.location.href);
+        if (targetUrl.pathname !== window.location.pathname) return;
+
         event.preventDefault();
         navigateToWorkspace(link.dataset.section);
     });
@@ -1861,8 +1920,41 @@ document.querySelectorAll('.nav a[data-section]').forEach(link => {
 headerActions.addEventListener('input', event => {
     if (!event.target.matches('[data-workspace-search]')) return;
     if (activeWorkspace === 'dashboard') {
-        const query = event.target.value.trim();
-        if (query) showToast(`Searching employees for "${query}"`);
+        updateHeaderSearchClear();
+        return;
+    }
+    applyWorkspaceFilters();
+});
+
+headerActions.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || !event.target.matches('[data-workspace-search]')) return;
+    event.preventDefault();
+    headerActions.querySelector('[data-workspace-search-submit]')?.click();
+});
+
+headerActions.addEventListener('click', event => {
+    const clearButton = event.target.closest('[data-header-search-clear]');
+    if (clearButton) {
+        const searchInput = headerActions.querySelector('[data-workspace-search]');
+        if (searchInput) searchInput.value = '';
+        updateHeaderSearchClear();
+        if (activeWorkspace !== 'dashboard') applyWorkspaceFilters();
+        searchInput?.focus();
+        return;
+    }
+
+    if (!event.target.closest('[data-workspace-search-submit]')) return;
+
+    const searchInput = headerActions.querySelector('[data-workspace-search]');
+    const query = searchInput?.value || '';
+    if (activeWorkspace === 'dashboard') {
+        navigateToWorkspace('employees');
+        const employeeSearch = workspaceContent.querySelector('[data-workspace-search]');
+        if (employeeSearch) {
+            employeeSearch.value = query;
+            applyWorkspaceFilters();
+            employeeSearch.focus();
+        }
         return;
     }
     applyWorkspaceFilters();
@@ -1941,6 +2033,28 @@ workspaceContent.addEventListener('focusout', event => {
 });
 
 workspaceContent.addEventListener('click', async event => {
+    if (event.target.closest('[data-workspace-search-submit]')) {
+        applyWorkspaceFilters();
+        return;
+    }
+
+    if (event.target.closest('[data-workspace-clear]')) {
+        const searchInput = workspaceContent.querySelector('[data-workspace-search]');
+        if (searchInput) searchInput.value = '';
+        workspaceContent.querySelectorAll('[data-filter]').forEach(input => {
+            input.value = '';
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+        const attendanceDate = workspaceContent.querySelector('[aria-label="Attendance date"]');
+        if (attendanceDate) {
+            attendanceDate.value = '';
+            attendanceDate.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        applyWorkspaceFilters();
+        searchInput?.focus();
+        return;
+    }
+
     const selectTrigger = event.target.closest('[data-select-toggle]');
     if (selectTrigger) {
         const wrapper = selectTrigger.closest('.filter-select-wrap');
@@ -2104,6 +2218,16 @@ workspaceContent.addEventListener('click', async event => {
         return;
     }
 
+    if (action === 'view-staff') {
+        const staff = staffRows[Number(button.dataset.index)];
+        if (!staff) {
+            showToast('Could not load this staff profile.');
+            return;
+        }
+        showEmployeeProfile({ ...staff, role: staff.position }, true);
+        return;
+    }
+
     if (action === 'approve-leave' || action === 'decline-leave') {
         const request = leaveRows[Number(button.dataset.index)];
         if (!request) return;
@@ -2181,3 +2305,47 @@ window.addEventListener('hashchange', () => {
 
 const requestedWorkspace = window.location.hash.slice(1) || 'dashboard';
 renderWorkspace(requestedWorkspace);
+
+async function refreshAttendanceRecords() {
+    if (document.visibilityState !== 'visible') return;
+
+    try {
+        const response = await fetch(window.peopleSphereEndpoints.attendanceUpdates, {
+            headers: { Accept: 'application/json' },
+            cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok) {
+            throw new Error(result.message || 'Attendance updates could not be loaded.');
+        }
+
+        const records = result.records;
+        if (JSON.stringify(records) === JSON.stringify(attendanceRows)) return;
+
+        attendanceRows.splice(0, attendanceRows.length, ...records);
+        refreshDashboardContent();
+
+        if (activeWorkspace === 'attendance') {
+            const filterValues = {
+                search: workspaceContent.querySelector('[data-workspace-search]')?.value || '',
+                department: workspaceContent.querySelector('[data-filter="department"]')?.value || '',
+                status: workspaceContent.querySelector('[data-filter="status"]')?.value || '',
+                date: workspaceContent.querySelector('[aria-label="Attendance date"]')?.value || '',
+            };
+            renderWorkspace('attendance');
+            workspaceContent.querySelector('[data-workspace-search]').value = filterValues.search;
+            workspaceContent.querySelector('[data-filter="department"]').value = filterValues.department;
+            workspaceContent.querySelector('[data-filter="status"]').value = filterValues.status;
+            workspaceContent.querySelector('[aria-label="Attendance date"]').value = filterValues.date;
+            applyWorkspaceFilters();
+        } else if (activeWorkspace === 'dashboard') {
+            updateDashboardStats(workspaceContent);
+            updateWeeklyAttendanceChart(workspaceContent);
+            dashboardContent = workspaceContent.innerHTML;
+        }
+    } catch (error) {
+        showToast(error instanceof Error ? error.message : 'Attendance updates could not be loaded.');
+    }
+}
+
+window.setInterval(refreshAttendanceRecords, 15000);

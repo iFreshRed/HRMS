@@ -66,6 +66,8 @@
         window.departmentStaffEndpoints = @js([
             'leaveUpdate' => route('admin.leave-requests.update', ['leaveRequest' => '__ID__'], absolute: false),
             'attendanceUpdates' => route('staff.attendance.updates', absolute: false),
+            'attendanceTimeIn' => route('employee.attendance.time-in', ['shift' => '__ID__'], absolute: false),
+            'attendanceTimeOut' => route('employee.attendance.time-out', ['shift' => '__ID__'], absolute: false),
             'shiftStore' => route('admin.roster.store', absolute: false),
             'recurringShiftStore' => route('staff.shift-schedules.store', absolute: false),
             'shiftUpdate' => route('admin.roster.update', ['shift' => '__ID__'], absolute: false),
@@ -333,15 +335,16 @@
                             <option value="inactive">Inactive</option>
                         </select>
                     </label>
+                    <button class="primary workspace-filter-submit" type="button" data-filter-submit>Search</button>
                     <span class="workspace-filter-count" data-filter-count aria-live="polite"></span>
-                    <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear filters</button>
+                    <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear</button>
                 </div>
                 <div class="staff-table-wrap">
                     <table class="staff-data-table">
                         <thead><tr><th>Name</th><th>Employee ID</th><th>Position</th><th>Status</th></tr></thead>
                         <tbody id="staffEmployeeRows">
                         @forelse ($employees as $employee)
-                            <tr data-filter-row data-status="{{ strtolower($employee->employment_status ?: 'Active') }}"><td>{{ $employee->name }}</td><td>{{ $employee->employee_number ?: '—' }}</td><td>{{ $employee->job_title ?: '—' }}</td><td>{{ $employee->employment_status ?: 'Active' }}</td></tr>
+                            <tr data-filter-row data-status="{{ strtolower($employee->employment_status ?: 'Active') }}"><td>{{ $employee->name }}</td><td>{{ $employee->employee_number ?: '—' }}</td><td>{{ $employee->positionTitle() }}</td><td>{{ $employee->employment_status ?: 'Active' }}</td></tr>
                         @empty
                             <tr data-filter-empty><td colspan="4">No department employees found.</td></tr>
                         @endforelse
@@ -386,8 +389,9 @@
                             <option value="rejected">Rejected</option>
                         </select>
                     </label>
+                    <button class="primary workspace-filter-submit" type="button" data-filter-submit>Search</button>
                     <span class="workspace-filter-count" data-filter-count aria-live="polite"></span>
-                    <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear filters</button>
+                    <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear</button>
                 </div>
                 <div class="staff-table-wrap">
                     <table class="staff-data-table">
@@ -457,7 +461,7 @@
                     </div>
                     <label class="staff-recurring-notes">Notes<input type="text" name="notes" maxlength="120"></label>
                     <div class="staff-recurring-actions">
-                        <button class="primary" type="submit">Assign weekday schedule</button>
+                        <button class="primary" type="submit">Assign monthly schedule</button>
                         <button class="secondary" type="reset">Clear</button>
                     </div>
                 </form>
@@ -500,8 +504,9 @@
                             @endforeach
                         </select>
                     </label>
+                    <button class="primary workspace-filter-submit" type="button" data-filter-submit>Search</button>
                     <span class="workspace-filter-count" data-filter-count aria-live="polite"></span>
-                    <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear filters</button>
+                    <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear</button>
                 </div>
                 <div class="staff-table-wrap">
                     <table class="staff-data-table">
@@ -513,6 +518,81 @@
                             <tr data-filter-empty><td colspan="6">No upcoming shifts scheduled.</td></tr>
                         @endforelse
                         <tr data-filter-no-results hidden><td colspan="6">No shifts match your search.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            @elseif ($section === 'my-attendance')
+            <section id="myAttendance" class="employee-portal-card staff-data-section">
+                @php($staffAttendanceClockNow = \Illuminate\Support\Carbon::now('Asia/Manila'))
+                <div class="employee-attendance-heading">
+                    <div>
+                        <p class="preview-eyebrow">Personal time records</p>
+                        <h2>My Attendance</h2>
+                    </div>
+                    <div class="employee-attendance-clock" aria-label="Current time in Philippine Standard Time">
+                        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <path d="M12 7v5l3 2"></path>
+                        </svg>
+                        <div>
+                            <time data-staff-attendance-clock data-server-now="{{ $staffAttendanceClockNow->toIso8601String() }}" data-timezone="Asia/Manila" datetime="{{ $staffAttendanceClockNow->toIso8601String() }}">{{ $staffAttendanceClockNow->format('g:i:s A') }}</time>
+                            <span>PHT · Asia/Manila</span>
+                        </div>
+                    </div>
+                </div>
+                <p class="employee-home-panel-note">Clock in and out for your own scheduled shifts. Your attendance is also included in the admin Attendance workspace.</p>
+                <p id="staffSelfAttendanceFeedback" class="employee-attendance-feedback" role="status" aria-live="polite"></p>
+
+                @if ($myAttendanceShifts->isEmpty())
+                    <div class="employee-portal-empty">
+                        <strong>No shift scheduled today</strong>
+                        <p>Attendance becomes available here after an admin assigns your shift.</p>
+                    </div>
+                @else
+                    <div id="staffSelfAttendanceShifts" class="employee-attendance-shifts">
+                        @foreach ($myAttendanceShifts as $shift)
+                            @php($attendance = $shift->attendanceRecord)
+                            <article class="employee-attendance-shift">
+                                <div>
+                                    <p class="employee-attendance-work">{{ $shift->work }}</p>
+                                    <time datetime="{{ $shift->shift_date->toDateString() }}">{{ $shift->shift_date->format('D, M j, Y') }}</time>
+                                    <strong>Scheduled: {{ $shift->formattedSchedule() }}</strong>
+                                </div>
+                                @if ($attendance?->time_in)
+                                    <p>Time in: <strong>{{ \Illuminate\Support\Carbon::parse($attendance->time_in)->format('g:i A') }}</strong> · {{ $attendance->status }}</p>
+                                @endif
+                                @if ($attendance?->time_out)
+                                    <p>Time out: <strong>{{ \Illuminate\Support\Carbon::parse($attendance->time_out)->format('g:i A') }}</strong></p>
+                                    <span class="employee-attendance-complete">Attendance saved</span>
+                                @elseif ($attendance?->time_in)
+                                    <button class="primary" type="button" data-staff-attendance-action="time-out" data-shift-id="{{ $shift->id }}">Time out</button>
+                                @else
+                                    <button class="primary" type="button" data-staff-attendance-action="time-in" data-shift-id="{{ $shift->id }}">Time in</button>
+                                @endif
+                            </article>
+                        @endforeach
+                    </div>
+                @endif
+
+                <h3 class="employee-attendance-history-title">Recent attendance</h3>
+                <div class="employee-attendance-table-wrap">
+                    <table class="employee-attendance-table">
+                        <thead><tr><th>Date</th><th>Work / task</th><th>Scheduled hours</th><th>Time in</th><th>Time out</th><th>Status</th></tr></thead>
+                        <tbody>
+                        @forelse ($myAttendanceRecords as $record)
+                            <tr>
+                                <td>{{ $record->attendance_date->format('M j, Y') }}</td>
+                                <td>{{ $record->shift?->work ?: 'No linked schedule' }}</td>
+                                <td>{{ $record->shift?->formattedSchedule() ?? '—' }}</td>
+                                <td>{{ $record->time_in ? \Illuminate\Support\Carbon::parse($record->time_in)->format('g:i A') : '—' }}</td>
+                                <td>{{ $record->time_out ? \Illuminate\Support\Carbon::parse($record->time_out)->format('g:i A') : '—' }}</td>
+                                <td>{{ $record->status }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6">No attendance records yet.</td></tr>
+                        @endforelse
                         </tbody>
                     </table>
                 </div>
@@ -538,9 +618,9 @@
                         <input type="date" data-filter-date-to aria-label="Filter attendance to date">
                     </label>
                     <label class="workspace-filter-select">
-                        <span>Employee</span>
-                        <select data-filter-attribute="employee" data-filter-match="exact" aria-label="Filter attendance by employee">
-                            <option value="">All employees</option>
+                        <span>Employee / staff</span>
+                        <select data-filter-attribute="employee" data-filter-match="exact" aria-label="Filter attendance by employee or staff">
+                            <option value="">All employees and staff</option>
                             @foreach ($attendanceRows->pluck('employee')->unique()->sort() as $employeeName)
                                 <option value="{{ strtolower($employeeName) }}">{{ $employeeName }}</option>
                             @endforeach
@@ -557,16 +637,19 @@
                             <option value="absent">Absent</option>
                         </select>
                     </label>
+                    <button class="primary workspace-filter-submit" type="button" data-filter-submit>Search</button>
                     <span class="workspace-filter-count" data-filter-count aria-live="polite"></span>
-                    <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear filters</button>
+                    <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear</button>
                 </div>
                 <div class="staff-table-wrap">
                     <table class="staff-data-table">
-                        <thead><tr><th>Employee</th><th>Work / task</th><th>Scheduled hours</th><th>Date</th><th>Time in</th><th>Time out</th><th>Total</th><th>Status</th></tr></thead>
+                        <thead><tr><th>Employee / staff</th><th>Department</th><th>Account type</th><th>Work / task</th><th>Scheduled hours</th><th>Date</th><th>Time in</th><th>Time out</th><th>Total</th><th>Status</th></tr></thead>
                         <tbody id="staffAttendanceRows" aria-live="polite">
                         @forelse ($attendanceRows as $record)
                             <tr data-filter-row data-status="{{ strtolower($record['status']) }}" data-date="{{ $record['date'] }}" data-employee="{{ strtolower($record['employee']) }}" data-attendance-id="{{ $record['id'] }}" data-updated-at="{{ $record['updated_at'] }}">
                                 <td>{{ $record['employee'] }}</td>
+                                <td>{{ $record['department'] }}</td>
+                                <td>{{ $record['type'] }}</td>
                                 <td>{{ $record['work'] }}</td>
                                 <td>{{ $record['scheduled'] }}</td>
                                 <td>{{ \Illuminate\Support\Carbon::parse($record['date'])->format('M j, Y') }}</td>
@@ -576,9 +659,9 @@
                                 <td>{{ $record['status'] }}</td>
                             </tr>
                         @empty
-                            <tr data-filter-empty><td colspan="8">Employees’ saved attendance records will appear here.</td></tr>
+                            <tr data-filter-empty><td colspan="10">Department employee and staff attendance records will appear here.</td></tr>
                         @endforelse
-                        <tr data-filter-no-results hidden><td colspan="8">No attendance records match those filters.</td></tr>
+                        <tr data-filter-no-results hidden><td colspan="10">No attendance records match those filters.</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -664,8 +747,9 @@
                                 <option value="cancelled">Cancelled</option>
                             </select>
                         </label>
+                        <button class="primary workspace-filter-submit" type="button" data-filter-submit>Search</button>
                         <span class="workspace-filter-count" data-filter-count aria-live="polite"></span>
-                        <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear filters</button>
+                        <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear</button>
                     </div>
                     <div class="staff-table-wrap">
                         <table class="staff-data-table">
@@ -681,7 +765,34 @@
                         </table>
                     </div>
                 </section>
+            @elseif ($section === 'payslips')
+                <section id="payslips" class="employee-portal-card staff-data-section">
+                    <p class="preview-eyebrow">My pay records</p>
+                    <h2>My Payslips</h2>
+                    <p class="employee-home-panel-note">Only finalized payslips for your staff account are shown here.</p>
 
+                    <div class="staff-table-wrap">
+                        <table class="staff-data-table" aria-label="Your paid payslips">
+                            <thead><tr><th>Employee</th><th>Pay period</th><th>Gross pay</th><th>Other deductions</th><th>PHIC</th><th>HDMF</th><th>Net pay</th><th>Status</th></tr></thead>
+                            <tbody>
+                            @forelse ($payslips as $payslip)
+                                <tr>
+                                    <td><strong>{{ auth()->user()?->name }}</strong><small class="staff-payroll-department">{{ auth()->user()?->department ?: 'Unassigned' }}</small></td>
+                                    <td>{{ $payslip->period_start->format('M j') }} – {{ $payslip->period_end->format('M j, Y') }}</td>
+                                    <td>₱{{ number_format((float) $payslip->basic_pay, 2) }}</td>
+                                    <td>₱{{ number_format((float) $payslip->deductions, 2) }}</td>
+                                    <td>₱{{ number_format((float) $payslip->phic, 2) }}</td>
+                                    <td>₱{{ number_format((float) $payslip->hdmf, 2) }}</td>
+                                    <td><strong>₱{{ number_format((float) $payslip->net_pay, 2) }}</strong></td>
+                                    <td>{{ $payslip->status }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="8">No finalized payslips are available yet.</td></tr>
+                            @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
             @elseif ($section === 'payroll' && $isAccounting)
                 <section id="payroll" class="employee-portal-card staff-data-section staff-payroll-section">
                     <div class="staff-payroll-heading">
@@ -762,8 +873,9 @@
                                 <option value="paid">Paid</option>
                             </select>
                         </label>
+                        <button class="primary workspace-filter-submit" type="button" data-filter-submit>Search</button>
                         <span class="workspace-filter-count" data-filter-count aria-live="polite"></span>
-                        <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear filters</button>
+                        <button class="workspace-filter-clear" type="button" data-filter-clear hidden>Clear</button>
                     </div>
 
                     <div class="staff-table-wrap staff-payroll-table-wrap">

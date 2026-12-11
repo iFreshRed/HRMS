@@ -8,6 +8,7 @@ document.querySelectorAll('[data-workspace-filter]').forEach(controls => {
     const dateToInput = controls.querySelector('[data-filter-date-to]');
     const resultCount = controls.querySelector('[data-filter-count]');
     const clearButton = controls.querySelector('[data-filter-clear]');
+    const searchButton = controls.querySelector('[data-filter-submit]');
     const rangeStartAttribute = controls.dataset.rangeStartAttribute || 'date';
     const rangeEndAttribute = controls.dataset.rangeEndAttribute || rangeStartAttribute;
 
@@ -52,6 +53,7 @@ document.querySelectorAll('[data-workspace-filter]').forEach(controls => {
         if (clearButton) clearButton.hidden = !hasActiveFilters;
     }
 
+    searchButton?.addEventListener('click', applyFilters);
     searchInput?.addEventListener('input', applyFilters);
     filterInputs.forEach(input => input.addEventListener('change', applyFilters));
     dateFromInput?.addEventListener('change', () => {
@@ -74,6 +76,7 @@ document.querySelectorAll('[data-workspace-filter]').forEach(controls => {
         if (searchInput) searchInput.value = '';
         filterInputs.forEach(input => {
             input.value = '';
+            input.dispatchEvent(new Event('change', { bubbles: true }));
         });
         if (dateFromInput) {
             dateFromInput.value = '';

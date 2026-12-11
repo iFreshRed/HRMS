@@ -11,6 +11,22 @@ class AdminAccountTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_admin_workspace_links_are_separated_by_department_headings(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard', absolute: false))
+            ->assertOk()
+            ->assertSee('Human Resources Department')
+            ->assertSee('Accounting Department')
+            ->assertSee('All Departments')
+            ->assertSee('Account Management')
+            ->assertSee('Payroll Setup')
+            ->assertSee('data-section="departments"', false)
+            ->assertSee('Reports');
+    }
+
     public function test_admin_can_create_another_admin_account(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Department;
+use App\Models\PayrollGroup;
 use App\Models\User;
+use App\Services\ProfileNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,35 +14,44 @@ use Illuminate\Validation\ValidationException;
 
 class AdminDepartmentController extends Controller
 {
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, ProfileNotificationService $profileNotifications): JsonResponse
     {
         $this->authorizeAdmin($request);
         $validated = $this->validateDepartment($request);
         $this->ensureUniqueName($validated['name']);
         $this->ensureUniqueCode($validated['code'] ?? null);
         $staff = $this->validateStaff($validated['staff_user_id']);
+        $notifyPromotion = $staff->role === 'employee';
 
-        $department = DB::transaction(function () use ($validated, $staff): Department {
+        $department = DB::transaction(function () use ($validated, $staff, $notifyPromotion, $profileNotifications): Department {
             $staff->update([
                 'role' => 'staff',
                 'department' => $validated['name'],
+                'payroll_group_id' => $this->regularPayrollGroupId(),
             ]);
 
-            return Department::create($validated);
+            $department = Department::create($validated);
+
+            if ($notifyPromotion) {
+                $profileNotifications->notifyDepartmentStaffPromotion($staff, $department);
+            }
+
+            return $department;
         });
 
         return response()->json($this->serialize($department), 201);
     }
 
-    public function update(Request $request, Department $department): JsonResponse
+    public function update(Request $request, Department $department, ProfileNotificationService $profileNotifications): JsonResponse
     {
         $this->authorizeAdmin($request);
         $validated = $this->validateDepartment($request, $department);
         $this->ensureUniqueName($validated['name'], $department);
         $this->ensureUniqueCode($validated['code'] ?? null, $department);
         $staff = $this->validateStaff($validated['staff_user_id'], $department);
+        $notifyPromotion = $staff->role === 'employee';
 
-        DB::transaction(function () use ($department, $validated, $staff): void {
+        DB::transaction(function () use ($department, $validated, $staff, $notifyPromotion, $profileNotifications): void {
             $oldName = $department->name;
             $oldStaffId = $department->staff_user_id;
             $department->update($validated);
@@ -62,7 +73,12 @@ class AdminDepartmentController extends Controller
             $staff->update([
                 'role' => 'staff',
                 'department' => $department->name,
+                'payroll_group_id' => $this->regularPayrollGroupId(),
             ]);
+
+            if ($notifyPromotion) {
+                $profileNotifications->notifyDepartmentStaffPromotion($staff, $department);
+            }
         });
 
         return response()->json($this->serialize($department->fresh()));
@@ -86,6 +102,11 @@ class AdminDepartmentController extends Controller
     private function authorizeAdmin(Request $request): void
     {
         abort_unless($request->user()->role === 'admin', 403);
+    }
+
+    private function regularPayrollGroupId(): int
+    {
+        return (int) PayrollGroup::query()->firstOrCreate(['name' => 'Regular'])->getKey();
     }
 
     /**

@@ -10,8 +10,9 @@
 <body class="admin-shift-calendar-page">
 <div class="app">
     @include('partials.people-sidebar', [
-        'workspaceBaseUrl' => route('dashboard', absolute: false),
-        'activeSection' => 'roster',
+        'workspaceBaseUrl' => $workspaceBaseUrl,
+        'workspaceDepartment' => $workspaceDepartment,
+        'activeSection' => $activeSection,
     ])
 
     <main class="main">
@@ -52,7 +53,12 @@
                         <option value="department" @selected($sort === 'department')>Department</option>
                     </select>
                 </label>
-                <button class="roster-filter-submit" type="submit">Search</button>
+                <div class="roster-filter-actions">
+                    <button class="roster-filter-submit" type="submit">Search</button>
+                    @if ($search !== '' || $department !== '' || $sort !== 'name_asc')
+                        <a class="secondary roster-filter-clear" href="{{ route('admin.roster.calendar', ['view' => $viewMode, 'date' => $selectedDate->toDateString()]) }}">Clear</a>
+                    @endif
+                </div>
             </form>
 
             <div class="roster-calendar-toolbar">

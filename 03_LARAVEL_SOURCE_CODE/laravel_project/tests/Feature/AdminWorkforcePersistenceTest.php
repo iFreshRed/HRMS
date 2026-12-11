@@ -5,7 +5,7 @@ namespace Tests\Feature;
 use App\Models\AttendanceRecord;
 use App\Models\Department;
 use App\Models\EmployeeShift;
-use App\Models\LeaveRequest;
+use App\Models\PayrollGroup;
 use App\Models\PayrollRecord;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -16,6 +16,62 @@ use Tests\TestCase;
 class AdminWorkforcePersistenceTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_admin_staff_accounts_include_profile_details_for_the_view_action(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $staff = User::factory()->create([
+            'role' => 'staff',
+            'contact_number' => '09171234567',
+            'address' => 'Staff address',
+            'gender' => 'Female',
+            'salary_rate' => '25000.00',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard', absolute: false))
+            ->assertOk()
+            ->assertViewHas('staffAccounts', static fn ($accounts): bool => $accounts->contains(
+                static fn (User $account): bool => $account->is($staff)
+                    && $account->contact_number === '09171234567'
+                    && $account->address === 'Staff address'
+                    && $account->gender === 'Female'
+                    && $account->salary_rate === '25000.00',
+            ));
+    }
+
+    public function test_payroll_records_include_account_role_department_and_payroll_group(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $payrollGroup = PayrollGroup::query()->firstOrCreate(['name' => 'Regular']);
+        $employee = User::factory()->create([
+            'role' => 'employee',
+            'department' => 'CCS',
+            'payroll_group_id' => $payrollGroup->id,
+        ]);
+        PayrollRecord::query()->create([
+            'user_id' => $employee->id,
+            'period_start' => '2026-08-04',
+            'period_end' => '2027-05-21',
+            'basic_pay' => '42000.00',
+            'deductions' => '500.00',
+            'phic' => '300.00',
+            'hdmf' => '200.00',
+            'net_pay' => '41000.00',
+            'status' => 'Draft',
+            'recorded_by' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard', absolute: false))
+            ->assertOk()
+            ->assertViewHas('payrollRecords', static fn ($records): bool => $records->contains(
+                static fn (array $record): bool => $record['employeeId'] === $employee->id
+                    && $record['role'] === 'employee'
+                    && $record['department'] === 'CCS'
+                    && $record['payrollGroup'] === 'Regular',
+            ));
+    }
 
     public function test_admin_can_create_update_and_delete_attendance_records(): void
     {
@@ -104,6 +160,7 @@ class AdminWorkforcePersistenceTest extends TestCase
         $this->assertDatabaseHas('users', [
             'id' => $employee->id,
             'employment_status' => 'Inactive',
+            'account_status' => 'Inactive',
         ]);
 
         $middleRecord = AttendanceRecord::query()

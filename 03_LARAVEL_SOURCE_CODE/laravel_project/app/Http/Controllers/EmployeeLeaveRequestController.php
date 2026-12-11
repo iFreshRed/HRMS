@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\LeaveRequest;
+use App\Services\ProfileNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -12,7 +13,7 @@ use Illuminate\Validation\Validator as ValidatorInstance;
 
 class EmployeeLeaveRequestController extends Controller
 {
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, ProfileNotificationService $profileNotifications): RedirectResponse
     {
         abort_unless(in_array($request->user()->role, ['employee', 'staff'], true), 403);
 
@@ -55,9 +56,11 @@ class EmployeeLeaveRequestController extends Controller
         );
         if ($draft) {
             $draft->update($attributes);
+            $leaveRequest = $draft;
         } else {
-            $request->user()->leaveRequests()->create($attributes);
+            $leaveRequest = $request->user()->leaveRequests()->create($attributes);
         }
+        $profileNotifications->notifyLeaveRequestSubmitted($leaveRequest);
 
         return $this->leaveWorkspaceRedirect('leave-request-submitted');
     }

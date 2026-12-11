@@ -17,16 +17,14 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        $identityRules = $this->user()?->role === 'employee'
-            ? [
-                'first_name' => ['required', 'string', 'max:120'],
-                'middle_name' => ['nullable', 'string', 'max:120'],
-                'last_name' => ['nullable', 'string', 'max:120'],
-                'contact_number' => ['nullable', 'string', 'max:40'],
-                'address' => ['nullable', 'string', 'max:2000'],
-                'gender' => ['nullable', Rule::in(['Female', 'Male', 'Other', 'Prefer not to say'])],
-            ]
-            : ['name' => ['required', 'string', 'max:255']];
+        $identityRules = [
+            'first_name' => ['required', 'string', 'max:120'],
+            'middle_name' => ['nullable', 'string', 'max:120'],
+            'last_name' => ['nullable', 'string', 'max:120'],
+            'contact_number' => ['nullable', 'string', 'max:40'],
+            'address' => ['nullable', 'string', 'max:2000'],
+            'gender' => ['nullable', Rule::in(['Female', 'Male', 'Other', 'Prefer not to say'])],
+        ];
         $secondaryEmailRules = $this->user()?->role === 'employee'
             ? [
                 'secondary_email' => [

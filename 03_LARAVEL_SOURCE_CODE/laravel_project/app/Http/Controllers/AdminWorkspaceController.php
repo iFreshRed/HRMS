@@ -47,8 +47,26 @@ class AdminWorkspaceController extends Controller
 
         $staffAccounts = User::query()
             ->where('role', 'staff')
+            ->with(['position:id,name', 'payrollGroup:id,name'])
             ->orderBy('name')
-            ->get(['id', 'name', 'email', 'employee_number', 'department', 'employment_status']);
+            ->get([
+                'id',
+                'name',
+                'email',
+                'secondary_email',
+                'secondary_email_verified_at',
+                'employee_number',
+                'department',
+                'employment_status',
+                'job_title',
+                'hire_date',
+                'contact_number',
+                'address',
+                'gender',
+                'salary_rate',
+                'position_id',
+                'payroll_group_id',
+            ]);
 
         $departments = Department::query()
             ->with('staffUser:id,name')
@@ -94,7 +112,7 @@ class AdminWorkspaceController extends Controller
             });
 
         $payrollRecords = PayrollRecord::query()
-            ->with('user:id,name,department')
+            ->with(['user:id,name,department,role,payroll_group_id', 'user.payrollGroup:id,name'])
             ->latest('period_start')
             ->latest('id')
             ->get()
@@ -104,6 +122,8 @@ class AdminWorkspaceController extends Controller
                 'name' => $record->user->name,
                 'initials' => self::initials($record->user->name),
                 'department' => $record->user->department ?? 'Unassigned',
+                'role' => $record->user->role,
+                'payrollGroup' => $record->user->payrollGroup?->name ?? 'Not assigned',
                 'periodStart' => $record->period_start->toDateString(),
                 'periodEnd' => $record->period_end->toDateString(),
                 'basic' => $record->basic_pay,
@@ -123,7 +143,7 @@ class AdminWorkspaceController extends Controller
                 'id' => $leaveRequest->id,
                 'employeeId' => $leaveRequest->getAttribute('user_id'),
                 'name' => $leaveRequest->user->name,
-                'department' => $leaveRequest->user->department,
+                'department' => $leaveRequest->user->department ?: 'Unassigned',
                 'type' => $leaveRequest->leave_type,
                 'startDate' => $leaveRequest->start_date?->format('M j, Y'),
                 'endDate' => $leaveRequest->end_date?->format('M j, Y'),
@@ -161,7 +181,7 @@ class AdminWorkspaceController extends Controller
                 'employee_number' => $employee->employee_number,
                 'department' => $employee->department,
                 'job_title' => $employee->job_title,
-                'position' => $employee->position?->name,
+                'position' => $employee->positionTitle(),
                 'employment_status' => $employee->employment_status,
                 'hire_date' => $employee->hire_date?->toDateString(),
                 'first_name' => $employee->first_name,

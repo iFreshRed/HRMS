@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'secondary_email', 'password', 'role', 'employee_number', 'department', 'date_of_birth', 'job_title', 'employment_status', 'hire_date', 'first_name', 'middle_name', 'last_name', 'contact_number', 'address', 'gender', 'position_id', 'salary_rate', 'salary_rate_basis', 'payroll_group_id'])]
+#[Fillable(['name', 'email', 'secondary_email', 'password', 'role', 'employee_number', 'department', 'date_of_birth', 'job_title', 'employment_status', 'account_status', 'hire_date', 'first_name', 'middle_name', 'last_name', 'contact_number', 'address', 'gender', 'position_id', 'salary_rate', 'salary_rate_basis', 'payroll_group_id'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -35,6 +35,11 @@ class User extends Authenticatable
         return $this->hasMany(AttendanceRecord::class);
     }
 
+    public function rememberedBirthdays(): HasMany
+    {
+        return $this->hasMany(RememberedBirthday::class);
+    }
+
     public function payrollRecords(): HasMany
     {
         return $this->hasMany(PayrollRecord::class);
@@ -48,6 +53,22 @@ class User extends Authenticatable
     public function position(): BelongsTo
     {
         return $this->belongsTo(Position::class);
+    }
+
+    public function positionTitle(): string
+    {
+        $position = $this->getRelationValue('position');
+        $positionName = $position instanceof Position ? $position->getAttribute('name') : null;
+
+        if (\is_string($positionName) && trim($positionName) !== '') {
+            return trim($positionName);
+        }
+
+        $jobTitle = $this->getAttribute('job_title');
+
+        return \is_string($jobTitle) && trim($jobTitle) !== ''
+            ? trim($jobTitle)
+            : 'Team member';
     }
 
     public function payrollGroup(): BelongsTo

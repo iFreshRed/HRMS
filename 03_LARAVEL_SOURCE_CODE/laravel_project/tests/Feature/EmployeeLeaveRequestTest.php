@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Department;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -10,12 +11,22 @@ class EmployeeLeaveRequestTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_employee_can_submit_a_leave_request_for_admin_review(): void
+    public function test_employee_leave_request_is_visible_to_assigned_department_staff_and_admin(): void
     {
+        $staff = User::factory()->create([
+            'role' => 'staff',
+            'department' => 'CCS',
+        ]);
+        Department::query()
+            ->where('name', 'CCS')
+            ->firstOrFail()
+            ->update(['staff_user_id' => $staff->id]);
         $employee = User::factory()->create([
             'name' => 'Employee Requester',
             'role' => 'employee',
+            'department' => 'CCS',
         ]);
+        $admin = User::factory()->create(['role' => 'admin']);
 
         $response = $this->actingAs($employee)
             ->post(route('employee.leave-requests.store', absolute: false), [
@@ -36,13 +47,27 @@ class EmployeeLeaveRequestTest extends TestCase
             'status' => 'Pending',
             'reason' => 'Family event.',
         ]);
+        $this->assertSame(
+            'New leave request',
+            $staff->notifications()->firstOrFail()->data['title'],
+        );
+        $this->assertSame(
+            'New leave request',
+            $admin->notifications()->firstOrFail()->data['title'],
+        );
 
-        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($staff)
+            ->get(route('staff.workspace', ['section' => 'leave-requests'], absolute: false))
+            ->assertOk()
+            ->assertSee('Employee Requester')
+            ->assertSee('Family event.');
+
         $this->actingAs($admin)
             ->get(route('dashboard', absolute: false))
             ->assertOk()
             ->assertSee('Employee Requester')
-            ->assertSee('Family event.');
+            ->assertSee('Family event.')
+            ->assertSee('\\u0022department\\u0022:\\u0022CCS\\u0022', false);
     }
 
     public function test_employee_leave_history_only_shows_their_own_requests(): void
@@ -60,6 +85,8 @@ class EmployeeLeaveRequestTest extends TestCase
             ->assertSee('data-open-leave-dialog', false)
             ->assertSee('data-cancel-leave-request', false)
             ->assertSee('Save draft')
+            ->assertSee('Send')
+            ->assertDontSee('Send to admin')
             ->assertSee('My request')
             ->assertDontSee('Another employee request');
     }
@@ -234,6 +261,10 @@ class EmployeeLeaveRequestTest extends TestCase
             'status' => 'Approved',
             'reviewed_by' => $admin->id,
         ]);
+        $this->assertSame(
+            'Leave request Approved',
+            $employee->notifications()->firstOrFail()->data['title'],
+        );
     }
 
     public function test_employee_cannot_review_a_leave_request(): void

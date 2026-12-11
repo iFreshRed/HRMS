@@ -12,15 +12,16 @@
 <body class="admin-shift-management-page">
 <div class="app">
     @include('partials.people-sidebar', [
-        'workspaceBaseUrl' => route('dashboard', absolute: false),
-        'activeSection' => 'roster',
+        'workspaceBaseUrl' => $workspaceBaseUrl,
+        'workspaceDepartment' => $workspaceDepartment,
+        'activeSection' => $activeSection,
     ])
 
     <main class="main">
         <header class="topbar">
             <div>
                 <h1>Shift Management</h1>
-                <p class="subtitle">Assign single shifts or weekday schedules with clear work periods and break times.</p>
+                <p class="subtitle">Assign single shifts or monthly schedules with clear work periods and break times.</p>
             </div>
         </header>
 
@@ -40,8 +41,8 @@
 
         <div class="roster-workspace">
             <section class="employee-form-card roster-assignment-card" aria-labelledby="assignShiftTitle">
-                <h2 id="assignShiftTitle">Assign a weekday schedule</h2>
-                <p class="account-description">Set a department employee’s weekday schedule with separate morning and afternoon work periods. Weekends are skipped automatically.</p>
+                <h2 id="assignShiftTitle">Assign a monthly schedule</h2>
+                <p class="account-description">Set a department employee or staff member’s monthly schedule with separate morning and afternoon work periods. Weekends are skipped automatically.</p>
                 <form class="staff-entry-form staff-recurring-form" method="POST" action="{{ route('admin.roster.recurring') }}" data-shift-assignment-form>
                     @csrf
                     <fieldset class="staff-recurring-group staff-recurring-assignment">
@@ -57,11 +58,11 @@
                                 </select>
                             </label>
                             <label>
-                                Employee
+                                Employee or staff account
                                 <select name="user_id" required disabled>
                                     <option value="">Select a department first</option>
                                     @foreach ($employees as $employee)
-                                        <option value="{{ $employee->id }}" data-department="{{ $employee->department }}" @selected((string) old('user_id') === (string) $employee->id)>{{ $employee->name }} · {{ $employee->employee_number ?: 'No ID' }}</option>
+                                        <option value="{{ $employee->id }}" data-department="{{ $employee->department }}" @selected((string) old('user_id') === (string) $employee->id)>{{ $employee->name }} · {{ $employee->role === 'staff' ? 'Staff' : ($employee->employee_number ?: 'No ID') }}</option>
                                     @endforeach
                                 </select>
                             </label>
@@ -97,7 +98,7 @@
                     </div>
                     <label class="staff-recurring-notes">Notes<input name="notes" type="text" value="{{ old('notes') }}" maxlength="120" placeholder="Optional shift details"></label>
                     <div class="staff-recurring-actions">
-                        <button class="primary" type="submit">Assign weekday schedule</button>
+                        <button class="primary" type="submit">Assign monthly schedule</button>
                         <button class="secondary" type="reset">Clear</button>
                     </div>
                 </form>
@@ -116,11 +117,11 @@
                             </select>
                         </label>
                         <label>
-                            Employee
+                            Employee or staff account
                             <select name="user_id" required disabled>
                                 <option value="">Select a department first</option>
                                 @foreach ($employees as $employee)
-                                    <option value="{{ $employee->id }}" data-department="{{ $employee->department }}" @selected((string) old('user_id') === (string) $employee->id)>{{ $employee->name }} · {{ $employee->employee_number ?: 'No ID' }}</option>
+                                    <option value="{{ $employee->id }}" data-department="{{ $employee->department }}" @selected((string) old('user_id') === (string) $employee->id)>{{ $employee->name }} · {{ $employee->role === 'staff' ? 'Staff' : ($employee->employee_number ?: 'No ID') }}</option>
                                 @endforeach
                             </select>
                         </label>

@@ -26,13 +26,23 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
 
+        $user = $request->user();
+        if ($user->role === 'employee'
+            && $user->account_status === 'Inactive'
+            && $user->employment_status === 'Inactive') {
+            $user->update([
+                'account_status' => 'Active',
+                'employment_status' => 'Active',
+            ]);
+        }
+
         $request->session()->regenerate();
 
-        if ($request->user()->role === 'admin') {
+        if ($user->role === 'admin') {
             return redirect()->intended(route('dashboard', absolute: false));
         }
 
-        return redirect()->route(match ($request->user()->role) {
+        return redirect()->route(match ($user->role) {
             'employee' => 'employee.workspace',
             'staff' => 'staff.workspace',
             default => 'dashboard',

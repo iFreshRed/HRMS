@@ -5,7 +5,7 @@
     $profileMiddleName = $user->middle_name ?: (count($nameParts) > 2 ? implode(' ', array_slice($nameParts, 1, -1)) : '');
     $profileInitials = strtoupper(substr($nameParts[0] ?? 'U', 0, 1).substr($nameParts[1] ?? '', 0, 1));
     $isEmployee = $user->role === 'employee';
-    $profileReturnUrl = $isEmployee ? route('employee.workspace', absolute: false).'#profile' : route('home');
+    $profileReturnUrl = route('profile.show', absolute: false);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -29,7 +29,7 @@
                 <h1>My profile</h1>
                 <p class="subtitle">Manage your personal information and account security.</p>
             </div>
-            <a class="secondary profile-back" href="{{ $profileReturnUrl }}">{{ $isEmployee ? 'Back to profile' : 'Back to dashboard' }}</a>
+            <a class="secondary profile-back" href="{{ $profileReturnUrl }}">Back to profile</a>
         </header>
 
         <div class="account-page">
@@ -40,7 +40,10 @@
                     <div class="account-avatar" aria-hidden="true">{{ $profileInitials }}</div>
                 @endif
                 <div class="account-overview-details">
-                    <h2>{{ $user->name }}</h2>
+                    <h2 class="account-overview-name">
+                        <span>{{ $user->name }}</span>
+                        <span class="account-role-badge" data-role="{{ $user->role }}">{{ ucfirst($user->role) }}</span>
+                    </h2>
                     <p>{{ $user->email }}</p>
                 </div>
                 <span class="account-status">{{ $user->email_verified_at ? 'Verified account' : 'Email not verified' }}</span>
@@ -72,49 +75,41 @@
                             @enderror
                         </div>
 
-                        @if ($isEmployee)
-                            <div class="field">
-                                <label for="first_name">First name</label>
-                                <input id="first_name" name="first_name" type="text" value="{{ old('first_name', $profileFirstName) }}" maxlength="120" autocomplete="given-name" required>
-                                @error('first_name') <p class="field-error">{{ $message }}</p> @enderror
-                            </div>
-                            <div class="field">
-                                <label for="middle_name">Middle name</label>
-                                <input id="middle_name" name="middle_name" type="text" value="{{ old('middle_name', $profileMiddleName) }}" maxlength="120" autocomplete="additional-name">
-                                @error('middle_name') <p class="field-error">{{ $message }}</p> @enderror
-                            </div>
-                            <div class="field">
-                                <label for="last_name">Last name</label>
-                                <input id="last_name" name="last_name" type="text" value="{{ old('last_name', $profileLastName) }}" maxlength="120" autocomplete="family-name">
-                                @error('last_name') <p class="field-error">{{ $message }}</p> @enderror
-                            </div>
-                            <div class="field">
-                                <label for="contact_number">Contact number</label>
-                                <input id="contact_number" name="contact_number" type="tel" value="{{ old('contact_number', $user->contact_number) }}" maxlength="40" autocomplete="tel">
-                                @error('contact_number') <p class="field-error">{{ $message }}</p> @enderror
-                            </div>
-                            <div class="field">
-                                <label for="gender">Gender</label>
-                                <select id="gender" name="gender">
-                                    <option value="">Select gender</option>
-                                    @foreach (['Female', 'Male', 'Other', 'Prefer not to say'] as $gender)
-                                        <option value="{{ $gender }}" @selected(old('gender', $user->gender) === $gender)>{{ $gender }}</option>
-                                    @endforeach
-                                </select>
-                                @error('gender') <p class="field-error">{{ $message }}</p> @enderror
-                            </div>
-                            <div class="field">
-                                <label for="address">Address</label>
-                                <textarea id="address" name="address" rows="3" maxlength="2000">{{ old('address', $user->address) }}</textarea>
-                                @error('address') <p class="field-error">{{ $message }}</p> @enderror
-                            </div>
-                        @else
-                            <div class="field">
-                                <label for="name">Name</label>
-                                <input id="name" name="name" type="text" value="{{ old('name', $user->name) }}" maxlength="255" autocomplete="name" required>
-                                @error('name') <p class="field-error">{{ $message }}</p> @enderror
-                            </div>
-                        @endif
+                        <div class="field">
+                            <label for="first_name">First name</label>
+                            <input id="first_name" name="first_name" type="text" value="{{ old('first_name', $profileFirstName) }}" maxlength="120" autocomplete="given-name" required>
+                            @error('first_name') <p class="field-error">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="middle_name">Middle name</label>
+                            <input id="middle_name" name="middle_name" type="text" value="{{ old('middle_name', $profileMiddleName) }}" maxlength="120" autocomplete="additional-name">
+                            @error('middle_name') <p class="field-error">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="last_name">Last name</label>
+                            <input id="last_name" name="last_name" type="text" value="{{ old('last_name', $profileLastName) }}" maxlength="120" autocomplete="family-name">
+                            @error('last_name') <p class="field-error">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="contact_number">Contact number</label>
+                            <input id="contact_number" name="contact_number" type="tel" value="{{ old('contact_number', $user->contact_number) }}" maxlength="40" autocomplete="tel">
+                            @error('contact_number') <p class="field-error">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="gender">Gender</label>
+                            <select id="gender" name="gender">
+                                <option value="">Select gender</option>
+                                @foreach (['Female', 'Male', 'Other', 'Prefer not to say'] as $gender)
+                                    <option value="{{ $gender }}" @selected(old('gender', $user->gender) === $gender)>{{ $gender }}</option>
+                                @endforeach
+                            </select>
+                            @error('gender') <p class="field-error">{{ $message }}</p> @enderror
+                        </div>
+                        <div class="field">
+                            <label for="address">Address</label>
+                            <textarea id="address" name="address" rows="3" maxlength="2000">{{ old('address', $user->address) }}</textarea>
+                            @error('address') <p class="field-error">{{ $message }}</p> @enderror
+                        </div>
 
                         <div class="field">
                             <label class="account-provider-label" for="email">

@@ -2,15 +2,82 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Department;
+use App\Http\Controllers\Concerns\AuthorizesPayrollManagement;
 use App\Models\PayrollRecord;
+use App\Models\Position;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class AdminPayrollController extends Controller
 {
+    use AuthorizesPayrollManagement;
+
+    public function updateAccountSetup(Request $request, User $account): RedirectResponse
+    {
+        $this->authorizePayrollManager($request);
+        $operator = $request->user();
+        abort_unless($operator instanceof User, 403);
+        abort_unless(\in_array($account->role, ['employee', 'staff'], true), 404);
+        $userId = $request->input('user_id');
+        abort_unless(
+            (\is_string($userId) || \is_int($userId))
+                && (string) $userId === (string) $account->getKey(),
+            404,
+        );
+        abort_unless(
+            ($account->salary_rate === null || (float) $account->salary_rate === 0.0)
+                && ! $account->payrollRecords()->exists(),
+            404,
+        );
+
+        $setup = $request->validate([
+            'position' => ['nullable', 'string', 'max:255'],
+            'salary_rate' => ['required', 'numeric', 'decimal:0,2', 'gt:0', 'max:9999999999.99'],
+        ]);
+        $shiftRange = DB::table('employee_shifts')
+            ->where('user_id', $account->getKey())
+            ->whereDate('shift_date', '>=', Carbon::today('Asia/Manila')->toDateString())
+            ->selectRaw('MIN(shift_date) as period_start, MAX(shift_date) as period_end')
+            ->first();
+
+        if ($shiftRange?->period_start === null || $shiftRange->period_end === null) {
+            throw ValidationException::withMessages([
+                'user_id' => 'Schedule shifts for this account in Shift Management before creating a payroll record.',
+            ]);
+        }
+
+        $request->merge([
+            'period_start' => Carbon::parse($shiftRange->period_start)->toDateString(),
+            'period_end' => Carbon::parse($shiftRange->period_end)->toDateString(),
+        ]);
+        $record = $this->validateRecord($request);
+        $positionName = trim($setup['position'] ?? '') ?: 'Team member';
+        $position = Position::query()->where('name', $positionName)->first();
+
+        DB::transaction(function () use ($account, $operator, $position, $positionName, $record, $setup): void {
+            $account->update([
+                'position_id' => $position?->getKey(),
+                'job_title' => $positionName,
+                'salary_rate' => $setup['salary_rate'] ?? null,
+            ]);
+
+            PayrollRecord::create([
+                ...$record,
+                'net_pay' => $this->netPay($record),
+                'paid_at' => $record['status'] === 'Paid' ? now() : null,
+                'recorded_by' => $operator->getKey(),
+            ]);
+        });
+
+        return back()->with('status', "Payroll setup and record saved for {$account->name}.");
+    }
+
     public function store(Request $request): JsonResponse
     {
         $this->authorizePayrollManager($request);
@@ -23,7 +90,7 @@ class AdminPayrollController extends Controller
             'recorded_by' => $request->user()->id,
         ]);
 
-        return response()->json($this->serialize($record->load('user')), 201);
+        return response()->json($this->serialize($record->load('user.payrollGroup')), 201);
     }
 
     public function update(Request $request, PayrollRecord $payrollRecord): JsonResponse
@@ -36,7 +103,7 @@ class AdminPayrollController extends Controller
             'paid_at' => $validated['status'] === 'Paid' ? ($payrollRecord->paid_at ?? now()) : null,
         ]);
 
-        return response()->json($this->serialize($payrollRecord->fresh()->load('user')));
+        return response()->json($this->serialize($payrollRecord->fresh()->load('user.payrollGroup')));
     }
 
     public function destroy(Request $request, PayrollRecord $payrollRecord): JsonResponse
@@ -45,26 +112,6 @@ class AdminPayrollController extends Controller
         $payrollRecord->delete();
 
         return response()->json(['message' => 'Payroll record deleted.']);
-    }
-
-    private function authorizePayrollManager(Request $request): void
-    {
-        $user = $request->user();
-        abort_unless($user, 403);
-
-        if ($user->role === 'admin') {
-            return;
-        }
-
-        abort_unless($user->role === 'staff', 403);
-        $department = Department::query()
-            ->where('staff_user_id', $user->id)
-            ->firstOrFail();
-        abort_unless(
-            mb_strtolower($department->name) === 'accounting'
-                || mb_strtolower((string) $department->code) === 'acc',
-            403,
-        );
     }
 
     /**
@@ -141,6 +188,8 @@ class AdminPayrollController extends Controller
                 ->take(2)
                 ->implode(''),
             'department' => $record->user->department ?? 'Unassigned',
+            'role' => $record->user->role,
+            'payrollGroup' => $record->user->payrollGroup?->name ?? 'Not assigned',
             'periodStart' => $record->period_start->toDateString(),
             'periodEnd' => $record->period_end->toDateString(),
             'basic' => $record->basic_pay,

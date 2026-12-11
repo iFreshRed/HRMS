@@ -10,6 +10,7 @@ use App\Models\LeaveRequest;
 use App\Models\PayrollRecord;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -17,7 +18,7 @@ use Illuminate\View\View;
 
 class StaffWorkspaceController extends Controller
 {
-    public function index(Request $request, ?string $section = null): View
+    public function index(Request $request, ?string $section = null): View|RedirectResponse
     {
         abort_unless($request->user()->role === 'staff', 403);
 
@@ -27,14 +28,20 @@ class StaffWorkspaceController extends Controller
             'leave', 'leave-requests' => 'leave',
             'shifts' => 'shifts',
             'attendance' => 'attendance',
+            'my-attendance' => 'my-attendance',
             'transactions' => 'transactions',
             'payroll' => 'payroll',
+            'payslips' => 'payslips',
             'reports' => 'reports',
             default => abort(404),
         };
         $department = Department::query()
             ->where('staff_user_id', $request->user()->id)
             ->firstOrFail();
+        if ($section === 'shifts') {
+            return redirect()->route('admin.roster.manage');
+        }
+
         $userIds = $this->departmentUserIds($department);
         $isAccounting = mb_strtolower($department->name) === 'accounting'
             || mb_strtolower((string) $department->code) === 'acc';
@@ -46,8 +53,10 @@ class StaffWorkspaceController extends Controller
             'leave' => 'Leave requests',
             'shifts' => 'Shift Management',
             'attendance' => 'Attendance',
+            'my-attendance' => 'My Attendance',
             'transactions' => 'Transactions',
             'payroll' => 'Payroll records',
+            'payslips' => 'Payslips',
             'reports' => 'Reports',
         ];
         $sectionDescriptions = [
@@ -56,16 +65,19 @@ class StaffWorkspaceController extends Controller
             'leave' => 'Review leave requests from employees in '.$department->name.'.',
             'shifts' => 'Assign and manage work schedules for '.$department->name.'.',
             'attendance' => 'Monitor employee time-in and time-out records for '.$department->name.'.',
+            'my-attendance' => 'Clock in and review your own attendance records.',
             'transactions' => 'Manage financial transactions for '.$department->name.'.',
             'payroll' => 'Prepare and manage company-wide payroll records.',
+            'payslips' => 'View your finalized payslips.',
             'reports' => 'Preview and export reports for '.$department->name.'.',
         ];
         $employeeCount = $userIds->count();
         $employees = in_array($section, ['employees', 'shifts', 'reports'], true)
             ? User::query()
                 ->whereIn('id', $userIds)
+                ->with('position:id,name')
                 ->orderBy('name')
-                ->get(['id', 'name', 'employee_number', 'email', 'job_title', 'employment_status', 'hire_date'])
+                ->get(['id', 'name', 'employee_number', 'email', 'contact_number', 'position_id', 'job_title', 'employment_status', 'hire_date'])
             : collect();
         $pendingLeaveCount = $section === 'dashboard'
             ? LeaveRequest::query()->whereIn('user_id', $userIds)->where('status', 'Pending')->count()
@@ -98,11 +110,26 @@ class StaffWorkspaceController extends Controller
             : 0;
         $attendanceRecords = $section === 'attendance'
             ? AttendanceRecord::query()
-                ->whereIn('user_id', $userIds)
-                ->with(['user:id,name', 'shift:id,work,shift_date,start_time,end_time,break_start_time,break_end_time'])
+                ->whereIn('user_id', $this->departmentAttendanceUserIds($department))
+                ->with(['user:id,name,department,role', 'shift:id,work,shift_date,start_time,end_time,break_start_time,break_end_time'])
                 ->latest('attendance_date')
                 ->latest('id')
                 ->limit(100)
+                ->get()
+            : collect();
+        $myAttendanceShifts = $section === 'my-attendance'
+            ? $request->user()->shifts()
+                ->with('attendanceRecord')
+                ->whereDate('shift_date', Carbon::today('Asia/Manila')->toDateString())
+                ->orderBy('start_time')
+                ->get()
+            : collect();
+        $myAttendanceRecords = $section === 'my-attendance'
+            ? $request->user()->attendanceRecords()
+                ->with('shift')
+                ->latest('attendance_date')
+                ->latest('id')
+                ->limit(30)
                 ->get()
             : collect();
         $financeTransactions = $section === 'transactions'
@@ -121,6 +148,14 @@ class StaffWorkspaceController extends Controller
         $payrollRecords = $section === 'payroll'
             ? PayrollRecord::query()
                 ->with('user:id,name,department')
+                ->latest('period_start')
+                ->latest('id')
+                ->get()
+            : collect();
+        $payslips = $section === 'payslips'
+            ? PayrollRecord::query()
+                ->where('user_id', $request->user()->id)
+                ->where('status', 'Paid')
                 ->latest('period_start')
                 ->latest('id')
                 ->get()
@@ -205,15 +240,16 @@ class StaffWorkspaceController extends Controller
                 $employee->employee_number,
                 $employee->name,
                 $department->name,
-                $employee->job_title,
+                $employee->positionTitle(),
                 $employee->email,
+                $employee->contact_number,
                 $employee->employment_status,
                 $employee->hire_date?->toDateString() ?? '',
             ])->values();
             $staffReports = [
                 'employee-masterlist' => [
-                    'headers' => ['Employee ID', 'Name', 'Department', 'Position', 'Email', 'Status', 'Hire date'],
-                    'dateColumn' => 6,
+                    'headers' => ['Employee ID', 'Name', 'Department', 'Position', 'Email', 'Contact number', 'Status', 'Hire date'],
+                    'dateColumn' => 7,
                     'rows' => $employeeRows,
                 ],
                 'attendance-summary' => [
@@ -245,7 +281,7 @@ class StaffWorkspaceController extends Controller
                         ->map(fn (User $employee): array => [
                             $employee->name,
                             $department->name,
-                            $employee->job_title,
+                            $employee->positionTitle(),
                             $employee->hire_date?->toDateString() ?? '',
                             $employee->employment_status,
                         ])
@@ -274,12 +310,15 @@ class StaffWorkspaceController extends Controller
             'leaveRequests' => $leaveRequests,
             'shifts' => $shifts,
             'attendanceRecords' => $attendanceRecords,
+            'myAttendanceShifts' => $myAttendanceShifts,
+            'myAttendanceRecords' => $myAttendanceRecords,
             'attendanceRows' => $attendanceRecords->map(
                 fn (AttendanceRecord $record): array => $this->serializeAttendance($record),
             ),
             'financeTransactions' => $financeTransactions,
             'payrollEmployees' => $payrollEmployees,
             'payrollRecords' => $payrollRecords,
+            'payslips' => $payslips,
             'dashboardShifts' => $dashboardShifts,
             'dashboardLeaveRequests' => $dashboardLeaveRequests,
             'dashboardAttendanceRows' => $dashboardAttendanceRecords->map(
@@ -298,10 +337,10 @@ class StaffWorkspaceController extends Controller
         $department = Department::query()
             ->where('staff_user_id', $request->user()->id)
             ->firstOrFail();
-        $userIds = $this->departmentUserIds($department);
+        $userIds = $this->departmentAttendanceUserIds($department);
         $records = AttendanceRecord::query()
             ->whereIn('user_id', $userIds)
-            ->with(['user:id,name', 'shift:id,work,shift_date,start_time,end_time,break_start_time,break_end_time'])
+            ->with(['user:id,name,department,role', 'shift:id,work,shift_date,start_time,end_time,break_start_time,break_end_time'])
             ->latest('attendance_date')
             ->latest('id')
             ->limit(100)
@@ -324,6 +363,8 @@ class StaffWorkspaceController extends Controller
         return [
             'id' => $record->id,
             'employee' => $record->user->name,
+            'department' => $record->user->department ?? 'Unassigned',
+            'type' => $record->user->role === 'staff' ? 'Staff' : 'Employee',
             'work' => $record->shift?->work ?? 'No assigned shift',
             'scheduled' => $record->shift?->formattedSchedule() ?? 'No linked schedule',
             'date' => $record->attendance_date->toDateString(),
@@ -337,6 +378,15 @@ class StaffWorkspaceController extends Controller
                 : $record->status,
             'updated_at' => $record->updated_at?->toIso8601String(),
         ];
+    }
+
+    private function departmentAttendanceUserIds(Department $department): Collection
+    {
+        return $this->departmentUserIds($department)
+            ->push($department->staff_user_id)
+            ->filter()
+            ->unique()
+            ->values();
     }
 
     private function departmentUserIds(Department $department): Collection

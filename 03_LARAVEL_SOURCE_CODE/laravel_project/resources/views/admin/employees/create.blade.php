@@ -11,20 +11,21 @@
 <div class="app">
     @include('partials.people-sidebar', [
         'workspaceBaseUrl' => route('dashboard', absolute: false),
-        'activeSection' => 'employees',
+        'activeSection' => $accountManagement ? 'account-management' : 'employees',
+        'workspaceDepartment' => $workspaceDepartment,
     ])
 
     <main class="main employee-form-workspace">
         <header class="topbar">
             <div>
-                <a class="page-back-link" href="{{ route('dashboard', absolute: false) }}#employees">&larr; Back to employees</a>
+                <a class="page-back-link" href="{{ $accountManagement ? route('admin.account-management.index', absolute: false) : route('dashboard', absolute: false).'#employees' }}">&larr; Back to {{ $accountManagement ? 'account management' : 'employees' }}</a>
                 <h1>Add employee</h1>
                 <p class="subtitle">Create an employee account for them to sign in.</p>
             </div>
         </header>
 
         <section class="employee-form-card" aria-label="New employee account">
-            <form class="employee-form" method="POST" action="{{ route('admin.employees.store') }}">
+            <form class="employee-form" method="POST" action="{{ $accountManagement ? route('admin.account-management.employees.store') : route('admin.employees.store') }}">
                 @csrf
                 <div class="employee-form-grid">
                     <div class="employee-field">
@@ -54,7 +55,7 @@
                     </div>
                     <div class="employee-field">
                         <label for="department">Department <span>*</span></label>
-                        <select id="department" name="department" required>
+                        <select class="employee-select" id="department" name="department" required>
                             <option value="" disabled @selected(! in_array(old('department'), $departments->all(), true))>Select department</option>
                             @foreach ($departments as $department)
                                 <option value="{{ $department }}" @selected(old('department') === $department)>{{ $department }}</option>
@@ -64,8 +65,8 @@
                     </div>
                     <div class="employee-field">
                         <label for="position_id">Position</label>
-                        <select id="position_id" name="position_id">
-                            <option value="">Select position</option>
+                        <select class="employee-select" id="position_id" name="position_id">
+                            <option value="">Team member (default)</option>
                             @foreach ($positions as $position)
                                 <option value="{{ $position->id }}" @selected((string) old('position_id') === (string) $position->id)>{{ $position->name }}</option>
                             @endforeach
@@ -74,7 +75,7 @@
                     </div>
                     <div class="employee-field">
                         <label for="payroll_group_id">Payroll group</label>
-                        <select id="payroll_group_id" name="payroll_group_id">
+                        <select class="employee-select" id="payroll_group_id" name="payroll_group_id">
                             <option value="">Select payroll group</option>
                             @foreach ($payrollGroups as $payrollGroup)
                                 <option value="{{ $payrollGroup->id }}" @selected((string) old('payroll_group_id') === (string) $payrollGroup->id)>{{ $payrollGroup->name }}</option>
@@ -83,14 +84,9 @@
                         @error('payroll_group_id') <p class="field-error">{{ $message }}</p> @enderror
                     </div>
                     <div class="employee-field">
-                        <label for="salary_rate">Monthly salary rate (PHP)</label>
-                        <input id="salary_rate" name="salary_rate" type="number" min="0" max="9999999999.99" step="0.01" inputmode="decimal" value="{{ old('salary_rate') }}" placeholder="0.00">
-                        @error('salary_rate') <p class="field-error">{{ $message }}</p> @enderror
-                    </div>
-                    <div class="employee-field">
                         <label for="hire_date">Hire date</label>
-                        <input id="hire_date" name="hire_date" type="date" value="{{ old('hire_date') }}">
-                        @error('hire_date') <p class="field-error">{{ $message }}</p> @enderror
+                        <input id="hire_date" type="date" value="{{ now('Asia/Manila')->toDateString() }}" readonly aria-describedby="hireDateHelp">
+                        <small id="hireDateHelp" class="account-photo-help">Automatically set to today's date when the account is created.</small>
                     </div>
                     <div class="employee-field">
                         <label for="contact_number">Contact number</label>
@@ -99,7 +95,7 @@
                     </div>
                     <div class="employee-field">
                         <label for="gender">Gender</label>
-                        <select id="gender" name="gender">
+                        <select class="employee-select" id="gender" name="gender">
                             <option value="">Select gender</option>
                             @foreach (['Female', 'Male', 'Other', 'Prefer not to say'] as $gender)
                                 <option value="{{ $gender }}" @selected(old('gender') === $gender)>{{ $gender }}</option>
@@ -125,7 +121,7 @@
                     </div>
                 </div>
                 <div class="employee-form-actions">
-                    <a class="employee-cancel employee-cancel-link secondary" href="{{ route('dashboard', absolute: false) }}#employees">Cancel</a>
+                    <a class="employee-cancel employee-cancel-link secondary" href="{{ $accountManagement ? route('admin.account-management.index', absolute: false) : route('dashboard', absolute: false).'#employees' }}">Cancel</a>
                     <button class="employee-save employee-account-submit primary" type="submit">Create employee account</button>
                 </div>
             </form>

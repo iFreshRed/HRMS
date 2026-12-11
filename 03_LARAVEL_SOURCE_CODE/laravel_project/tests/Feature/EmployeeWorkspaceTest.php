@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Models\User;
 use App\Models\CompanyHoliday;
+use App\Models\EmployeeShift;
+use App\Models\PayrollRecord;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -30,7 +32,7 @@ class EmployeeWorkspaceTest extends TestCase
         $this->get(route('employee.workspace', absolute: false))
             ->assertOk()
             ->assertSee('Dashboard')
-            ->assertSee('Email not verified');
+            ->assertSee('href="'.route('profile.show', absolute: false).'"', false);
     }
 
     public function test_employee_accounts_are_redirected_to_their_workspace(): void
@@ -59,12 +61,15 @@ class EmployeeWorkspaceTest extends TestCase
             ->assertSee('data-section="dashboard"', false)
             ->assertSee('js/count-up.js', false)
             ->assertSee('Profile')
+            ->assertSee('href="'.route('profile.show', absolute: false).'"', false)
             ->assertSee('My Shifts')
-            ->assertSee('Documents / Payslips')
+            ->assertSee('data-section="documents"', false)
+            ->assertSee('data-section="payslips"', false)
+            ->assertSee('Documents')
+            ->assertSee('Payslips')
+            ->assertSee('No documents available yet')
+            ->assertSee('No finalized payslips are available yet.')
             ->assertSee('Leave Request')
-            ->assertSee('Edit profile')
-            ->assertSee('Email verified')
-            ->assertSee('employee-account-avatar', false)
             ->assertSee('Upcoming shifts')
             ->assertDontSee('View shifts')
             ->assertDontSee('Request leave')
@@ -73,13 +78,96 @@ class EmployeeWorkspaceTest extends TestCase
             ->assertSee('Saved drafts')
             ->assertSee('Attendance records')
             ->assertDontSee('Positions &amp; Payroll Groups', false)
-            ->assertSee('Add your birthday in Edit profile')
-            ->assertSee('EMP-1002')
+            ->assertDontSee('data-employee-section="profile"', false)
+            ->assertDontSee('data-section="profile"', false)
+            ->assertDontSee('Profile information')
+            ->assertDontSee('EMP-1002')
             ->assertDontSee('Payroll Records')
             ->assertDontSee('Sample leave balance only');
     }
 
-    public function test_employee_profile_name_shows_their_birthday_in_a_cloud_tooltip(): void
+    public function test_employee_payslips_show_only_their_own_paid_payroll_records(): void
+    {
+        $employee = User::factory()->create([
+            'name' => 'Own Employee',
+            'role' => 'employee',
+            'department' => 'CCS',
+        ]);
+        $otherEmployee = User::factory()->create(['role' => 'employee']);
+
+        PayrollRecord::query()->create([
+            'user_id' => $employee->id,
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-15',
+            'basic_pay' => '12500.00',
+            'deductions' => '1750.00',
+            'phic' => '250.00',
+            'hdmf' => '100.00',
+            'net_pay' => '10400.00',
+            'status' => 'Paid',
+        ]);
+        PayrollRecord::query()->create([
+            'user_id' => $employee->id,
+            'period_start' => '2026-12-16',
+            'period_end' => '2026-12-31',
+            'basic_pay' => '99000.00',
+            'deductions' => '0.00',
+            'phic' => '0.00',
+            'hdmf' => '0.00',
+            'net_pay' => '99000.00',
+            'status' => 'Draft',
+        ]);
+        PayrollRecord::query()->create([
+            'user_id' => $otherEmployee->id,
+            'period_start' => '2026-12-01',
+            'period_end' => '2026-12-15',
+            'basic_pay' => '30000.00',
+            'deductions' => '0.00',
+            'phic' => '0.00',
+            'hdmf' => '0.00',
+            'net_pay' => '30000.00',
+            'status' => 'Paid',
+        ]);
+
+        $this->actingAs($employee)
+            ->get(route('employee.workspace', absolute: false))
+            ->assertOk()
+            ->assertSee('Only finalized payslips for your employee account are shown here.')
+            ->assertSee('<th>Employee</th>', false)
+            ->assertSee('<th>Status</th>', false)
+            ->assertSee('Own Employee')
+            ->assertSee('CCS')
+            ->assertSee('₱12,500.00')
+            ->assertSee('₱10,400.00')
+            ->assertSee('Paid')
+            ->assertDontSee('<th>Actions</th>', false)
+            ->assertDontSee('data-action="edit-payroll"', false)
+            ->assertDontSee('data-action="delete-payroll"', false)
+            ->assertDontSee('₱99,000.00')
+            ->assertDontSee('₱30,000.00');
+    }
+
+    public function test_employee_shift_filter_has_search_and_clear_actions(): void
+    {
+        $employee = User::factory()->create(['role' => 'employee']);
+        EmployeeShift::create([
+            'user_id' => $employee->id,
+            'shift_date' => Carbon::tomorrow('Asia/Manila')->toDateString(),
+            'start_time' => '08:00',
+            'end_time' => '17:00',
+            'work' => 'Reception coverage',
+        ]);
+
+        $this->actingAs($employee)
+            ->get(route('employee.workspace', absolute: false))
+            ->assertOk()
+            ->assertSee('data-filter-submit', false)
+            ->assertSee('>Search</button>', false)
+            ->assertSee('data-filter-clear', false)
+            ->assertSee('>Clear</button>', false);
+    }
+
+    public function test_employee_profile_overview_shows_their_birthday_in_a_cloud_tooltip(): void
     {
         $employee = User::factory()->create([
             'name' => 'Current Employee',
@@ -88,7 +176,7 @@ class EmployeeWorkspaceTest extends TestCase
         ]);
 
         $this->actingAs($employee)
-            ->get(route('employee.workspace', absolute: false))
+            ->get(route('profile.show', absolute: false))
             ->assertOk()
             ->assertSee('aria-describedby="employeeBirthdayTooltip"', false)
             ->assertSee('id="employeeBirthdayTooltip" role="tooltip"', false)
@@ -164,7 +252,7 @@ class EmployeeWorkspaceTest extends TestCase
             ->assertSee('2026-12-12');
     }
 
-    public function test_employee_profile_edit_page_links_back_to_employee_profile(): void
+    public function test_employee_profile_edit_page_links_back_to_profile_overview(): void
     {
         $employee = User::factory()->create(['role' => 'employee']);
 
@@ -172,7 +260,7 @@ class EmployeeWorkspaceTest extends TestCase
             ->get(route('profile.edit', absolute: false))
             ->assertOk()
             ->assertSee('Back to profile')
-            ->assertSee(route('employee.workspace', absolute: false).'#profile', false);
+            ->assertSee(route('profile.show', absolute: false), false);
     }
 
     public function test_employee_cannot_open_admin_dashboard(): void

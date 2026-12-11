@@ -16,6 +16,57 @@ function bindDashboardDialog(dialogSelector, openSelector, closeSelector) {
 bindDashboardDialog('#staffUpcomingShiftsDialog', '[data-open-upcoming-shifts]', '[data-close-upcoming-shifts]');
 bindDashboardDialog('#staffRecentTransactionsDialog', '[data-open-recent-transactions]', '[data-close-recent-transactions]');
 
+function initializeStaffAttendanceClock() {
+    const clock = document.querySelector('[data-staff-attendance-clock]');
+    if (!clock) return;
+
+    const serverTime = Date.parse(clock.dataset.serverNow);
+    if (!Number.isFinite(serverTime)) return;
+
+    const startedAt = performance.now();
+    const formatter = new Intl.DateTimeFormat('en-PH', {
+        timeZone: clock.dataset.timezone,
+        hour: 'numeric',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true,
+    });
+
+    const updateClock = () => {
+        const currentTime = new Date(serverTime + performance.now() - startedAt);
+        clock.textContent = formatter.format(currentTime);
+        clock.dateTime = currentTime.toISOString();
+    };
+
+    updateClock();
+    window.setInterval(updateClock, 1000);
+}
+
+initializeStaffAttendanceClock();
+
+document.querySelector('#staffSelfAttendanceShifts')?.addEventListener('click', async event => {
+    const button = event.target.closest('[data-staff-attendance-action]');
+    if (!button) return;
+
+    const feedback = document.querySelector('#staffSelfAttendanceFeedback');
+    const action = button.dataset.staffAttendanceAction === 'time-out'
+        ? 'attendanceTimeOut'
+        : 'attendanceTimeIn';
+    const url = endpoint(staffEndpoints[action], button.dataset.shiftId);
+    button.disabled = true;
+    button.textContent = 'Saving attendance...';
+
+    try {
+        const result = await sendStaffRequest(url, 'POST');
+        feedback.textContent = result.message;
+        window.location.reload();
+    } catch (error) {
+        feedback.textContent = error.message;
+        button.disabled = false;
+        button.textContent = action === 'attendanceTimeIn' ? 'Time in' : 'Time out';
+    }
+});
+
 async function sendStaffRequest(url, method, data = null) {
     const response = await fetch(url, {
         method,
@@ -65,7 +116,7 @@ document.querySelectorAll('.staff-entry-form').forEach(form => {
             if (idField) idField.value = '';
             form.querySelector('[type="submit"]').textContent = form.id === 'staffShiftForm'
                 ? 'Save shift'
-                : form.id === 'staffRecurringShiftForm' ? 'Assign weekday schedule'
+                : form.id === 'staffRecurringShiftForm' ? 'Assign monthly schedule'
                 : form.id === 'staffAttendanceForm' ? 'Save attendance'
                 : form.id === 'staffPayrollForm' ? 'Save payroll record' : 'Save transaction';
         }, 0);
@@ -101,12 +152,12 @@ function renderAttendanceRows(records) {
     if (!records.length) {
         const row = document.createElement('tr');
         const cell = document.createElement('td');
-        cell.colSpan = 8;
-        cell.textContent = 'Employees’ saved attendance records will appear here.';
+        cell.colSpan = 10;
+        cell.textContent = 'Department employee and staff attendance records will appear here.';
         row.dataset.filterEmpty = '';
         const noResults = document.createElement('tr');
         const noResultsCell = document.createElement('td');
-        noResultsCell.colSpan = 8;
+        noResultsCell.colSpan = 10;
         noResultsCell.textContent = 'No attendance records match those filters.';
         noResults.dataset.filterNoResults = '';
         noResults.hidden = true;
@@ -128,6 +179,8 @@ function renderAttendanceRows(records) {
 
         [
             record.employee,
+            record.department,
+            record.type,
             record.work,
             record.scheduled,
             new Date(`${record.date}T00:00:00`).toLocaleDateString(undefined, {
@@ -150,7 +203,7 @@ function renderAttendanceRows(records) {
 
     const noResults = document.createElement('tr');
     const noResultsCell = document.createElement('td');
-    noResultsCell.colSpan = 8;
+    noResultsCell.colSpan = 10;
     noResultsCell.textContent = 'No attendance records match those filters.';
     noResults.dataset.filterNoResults = '';
     noResults.hidden = true;
